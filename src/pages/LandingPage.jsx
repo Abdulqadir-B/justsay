@@ -34,7 +34,7 @@ const steps = [
     number: '02',
     icon: Mic,
     title: 'Customer speaks for up to 15 seconds',
-    text: 'Customers tap record in their browser and share honest thoughts in 15 seconds—no app or sign-in required.',
+    text: 'Customers tap record in their browser and share honest thoughts in 15 seconds. No app or sign-in required.',
   },
   {
     number: '03',
@@ -133,7 +133,7 @@ const faqs = [
   {
     question: 'How much does JustSay cost?',
     answer:
-      'JustSay is free to use. There are no paid tiers, seats, or trial limits—just create a business link and start collecting voice reviews.',
+      'JustSay is free to use. There are no paid tiers, seats, or trial limits. Just create a business link and start collecting voice reviews.',
   },
   {
     question: 'Where can I share my review link or QR code?',
@@ -500,7 +500,7 @@ export default function LandingPage() {
                   Simple and free for customer-focused businesses.
                 </h2>
                 <p className="mt-2 text-body text-ink-secondary">
-                  Create your business profile, print your QR code, and collect 15-second voice reviews at no cost—with no plans to compare or upgrades required.
+                  Create your business profile, print your QR code, and collect 15-second voice reviews at no cost, with no plans to compare or upgrades required.
                 </p>
               </Card>
 
@@ -513,7 +513,7 @@ export default function LandingPage() {
                   Voice is transcribed, and the audio recording is not kept.
                 </h2>
                 <p className="mt-2 text-body text-ink-secondary">
-                  When a customer finishes speaking, JustSay transcribes the 15-second clip to extract sentiment, star rating, and keywords—then discards the audio file.
+                  When a customer finishes speaking, JustSay transcribes the 15-second clip to extract sentiment, star rating, and keywords, then discards the audio file.
                 </p>
               </Card>
             </div>

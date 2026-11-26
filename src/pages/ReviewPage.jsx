@@ -313,7 +313,7 @@ export default function ReviewPage({ isDemo = false }) {
             <div className="flex items-center gap-2 text-body text-ink-secondary">
               <Eye className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
               <span className="font-medium text-ink-primary">Preview mode</span>
-              <span className="hidden sm:inline">— Test how customers leave a review</span>
+              <span className="hidden sm:inline">· Test how customers leave a review</span>
             </div>
             <Link to="/dashboard" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

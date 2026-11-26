@@ -416,7 +416,7 @@ export default function DashboardPage() {
 
             <StatCard
               title="Average rating"
-              value={stats.totalReviews > 0 ? stats.averageStarRating.toFixed(1) : '—'}
+              value={stats.totalReviews > 0 ? stats.averageStarRating.toFixed(1) : 'N/A'}
               badge={stats.totalReviews > 0 ? '/ 5.0' : null}
               subtitle={
                 stats.totalReviews > 0
@@ -430,7 +430,7 @@ export default function DashboardPage() {
 
             <StatCard
               title="Sentiment split"
-              value={stats.totalReviews > 0 ? `${positivePct}%` : '—'}
+              value={stats.totalReviews > 0 ? `${positivePct}%` : 'N/A'}
               badge={stats.totalReviews > 0 ? 'positive' : null}
               subtitle={
                 stats.totalReviews > 0
@@ -914,7 +914,7 @@ export default function DashboardPage() {
                 {business?.name}
               </p>
               <p className="mt-1 text-caption text-ink-secondary print:text-zinc-700">
-                Scan to share a 15-second voice review — no app or sign-in required.
+                Scan to share a 15-second voice review. No app or sign-in required.
               </p>
             </div>
           </Card>
