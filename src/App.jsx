@@ -13,7 +13,11 @@ const ReviewPage = lazy(() => import('./pages/ReviewPage.jsx'))
 
 function RouteLoading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-sm text-zinc-500">
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-screen items-center justify-center bg-surface text-body text-ink-secondary"
+    >
       Loading JustSay...
     </div>
   )

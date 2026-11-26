@@ -21,9 +21,9 @@ export default function AuthCallbackPage() {
   }, [navigate])
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-sm text-zinc-400">
-      <span className="flex items-center gap-2">
-        <Loader2 className="h-4 w-4 animate-spin" />
+    <main className="flex min-h-screen items-center justify-center bg-surface px-4 text-body text-ink-secondary">
+      <span role="status" aria-live="polite" className="flex items-center gap-2.5">
+        <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
         Signing you in...
       </span>
     </main>
