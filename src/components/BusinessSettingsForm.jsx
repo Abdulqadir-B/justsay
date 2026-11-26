@@ -3,7 +3,8 @@ import { createClient } from '../lib/supabase.js'
 import { AlertCircle, Check, ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import { Button, Card, Input, SegmentedControl } from './ui/index.js'
 
-const MAX_LOGO_BYTES = 1024 * 1024 // 1 MB
+const MAX_INPUT_LOGO_BYTES = 2 * 1024 * 1024 // 2 MB raw input before canvas resize
+const MAX_LOGO_DIMENSION = 512
 const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const REVIEW_LENGTH_OPTIONS = [
   { value: '10', label: '10s' },
@@ -11,6 +12,57 @@ const REVIEW_LENGTH_OPTIONS = [
   { value: '20', label: '20s' },
   { value: '30', label: '30s' },
 ]
+
+/**
+ * Re-encodes an uploaded image via an offscreen <canvas>.
+ * - Rejects spoofed/corrupt files that cannot decode as real pixels.
+ * - Strips EXIF/GPS metadata.
+ * - Caps dimensions at 512x512 and compresses to WebP (with PNG fallback).
+ */
+async function sanitizeLogoImage(file) {
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Invalid or corrupted image file.'))
+      el.src = objectUrl
+    })
+
+    const scale = Math.min(1, MAX_LOGO_DIMENSION / Math.max(img.width, img.height))
+    const width = Math.max(1, Math.round(img.width * scale))
+    const height = Math.max(1, Math.round(img.height * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Could not initialize image processor.')
+    ctx.drawImage(img, 0, 0, width, height)
+
+    const blob = await new Promise((resolve) => {
+      canvas.toBlob(
+        (b) => {
+          if (b) return resolve(b)
+          canvas.toBlob((pngBlob) => resolve(pngBlob), 'image/png')
+        },
+        'image/webp',
+        0.88
+      )
+    })
+
+    if (!blob) throw new Error('Could not process image.')
+    const ext = blob.type === 'image/png' ? 'png' : 'webp'
+    return { blob, ext, contentType: blob.type || 'image/webp' }
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+function formatRetryMessage(actionLabel, seconds) {
+  const mins = Math.ceil((Number(seconds) || 60) / 60)
+  return `Too many ${actionLabel}. Please try again in ${mins} minute${mins === 1 ? '' : 's'}.`
+}
 
 /**
  * Business profile and customer review collection settings form.
@@ -40,23 +92,38 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
       return
     }
 
-    if (file.size > MAX_LOGO_BYTES) {
-      setError('Logo image must be 1 MB or smaller.')
+    if (file.size > MAX_INPUT_LOGO_BYTES) {
+      setError('Logo image must be 2 MB or smaller.')
       return
     }
 
     setUploadingLogo(true)
     try {
       const supabase = createClient()
-      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-      const path = `${business.id}/logo-${Date.now()}.${ext}`
+
+      // Check server-side logo upload rate limit (gracefully skip if migration 010 not yet applied)
+      const { data: rlData, error: rlError } = await supabase.rpc('consume_logo_upload_limit')
+      if (!rlError && rlData?.[0] && !rlData[0].allowed) {
+        setError(formatRetryMessage('logo uploads', rlData[0].retry_after_seconds))
+        return
+      }
+
+      const { blob, ext, contentType } = await sanitizeLogoImage(file)
+      const path = `${business.id}/logo.${ext}`
+
+      // Remove alternate extension if switching between webp and png
+      const otherExt = ext === 'webp' ? 'png' : 'webp'
+      await supabase.storage
+        .from('business-logos')
+        .remove([`${business.id}/logo.${otherExt}`])
+        .catch(() => {})
 
       const { error: uploadError } = await supabase.storage
         .from('business-logos')
-        .upload(path, file, {
+        .upload(path, blob, {
           cacheControl: '3600',
           upsert: true,
-          contentType: file.type,
+          contentType,
         })
 
       if (uploadError) throw uploadError
@@ -64,24 +131,25 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
       const {
         data: { publicUrl },
       } = supabase.storage.from('business-logos').getPublicUrl(path)
+      const versionedUrl = `${publicUrl}?v=${Date.now()}`
 
       const { data: updated, error: updateError } = await supabase
         .from('businesses')
-        .update({ logo_url: publicUrl })
+        .update({ logo_url: versionedUrl })
         .eq('id', business.id)
         .select('*')
         .single()
 
       if (updateError) throw updateError
 
-      setLogoUrl(publicUrl)
+      setLogoUrl(versionedUrl)
       onBusinessUpdated?.(updated)
       setSavedMessage('Logo updated.')
     } catch (err) {
       if (import.meta.env.DEV) {
         console.error('Logo upload error:', err)
       }
-      setError(err?.message || 'Could not upload logo. Make sure Phase 2 storage migration is applied.')
+      setError(err?.message || 'Could not upload logo. Please try again.')
     } finally {
       setUploadingLogo(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -94,6 +162,11 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
     setUploadingLogo(true)
     try {
       const supabase = createClient()
+      await supabase.storage
+        .from('business-logos')
+        .remove([`${business.id}/logo.webp`, `${business.id}/logo.png`, `${business.id}/logo.jpg`])
+        .catch(() => {})
+
       const { data: updated, error: updateError } = await supabase
         .from('businesses')
         .update({ logo_url: null })
@@ -203,7 +276,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
         <div>
           <h2 className="text-body-lg font-semibold text-ink-primary">Business logo</h2>
           <p className="mt-0.5 text-body text-ink-secondary">
-            Optional square logo shown above your business name on the review page (PNG, JPG, or WebP, max 1 MB).
+            Optional square logo shown above your business name on the review page (PNG, JPG, or WebP, automatically resized and stripped of metadata).
           </p>
         </div>
 
