@@ -323,7 +323,7 @@ export default function ReviewPage({ isDemo = false }) {
         </aside>
       )}
 
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 pb-safe sm:py-12">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:py-12">
         <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
           {/* Header with neutral label & prominent business name */}
           <header className="space-y-3">
@@ -372,7 +372,7 @@ export default function ReviewPage({ isDemo = false }) {
           )}
 
           {/* Subtle Footer */}
-          <footer className="flex w-full items-center justify-center pt-2">
+          <footer className="flex w-full items-center justify-center pb-safe pt-2">
             <Link
               to="/"
               aria-label="JustSay home"

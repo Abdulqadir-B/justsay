@@ -18,6 +18,9 @@ export default function ReviewFeed({
   const [newReviewIds, setNewReviewIds] = useState(new Set())
   const [toastMessage, setToastMessage] = useState(null)
   const toastTimerRef = useRef(null)
+  // Track whether any real-time insert has been received so we can merge
+  // instead of replace when the parent's initialReviews reference changes.
+  const hasLiveInsert = useRef(false)
 
   const showToast = useCallback((message) => {
     setToastMessage(message)
@@ -25,8 +28,13 @@ export default function ReviewFeed({
     toastTimerRef.current = setTimeout(() => setToastMessage(null), 3500)
   }, [])
 
+  // Sync with parent data only when no real-time reviews have been received yet.
+  // Once a live insert arrives we merge in the realtime handler instead, so we
+  // never drop an optimistically-added review by overwriting state.
   useEffect(() => {
-    setReviews(initialReviews)
+    if (!hasLiveInsert.current) {
+      setReviews(initialReviews)
+    }
   }, [initialReviews])
 
   useEffect(() => {
@@ -50,6 +58,7 @@ export default function ReviewFeed({
         },
         (payload) => {
           const newReview = payload.new
+          hasLiveInsert.current = true
           setReviews((prev) => [newReview, ...prev.filter((r) => r.id !== newReview.id)])
           setNewReviewIds((prev) => new Set(prev).add(newReview.id))
           showToast('New voice review received')

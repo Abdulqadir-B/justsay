@@ -147,6 +147,7 @@ export default function DashboardPage() {
   const fetchDashboardData = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
+    setNoBusinessFound(false)
     try {
       const supabase = createClient()
 
@@ -660,7 +661,7 @@ export default function DashboardPage() {
               </h1>
               <p className="mt-1 text-body text-ink-secondary">
                 Showing {filteredReviews.length} of {reviews.length} voice review
-                {reviews.length === 1 ? '' : 's'}.
+                {filteredReviews.length === 1 ? '' : 's'}.
               </p>
             </div>
           </header>

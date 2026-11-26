@@ -288,19 +288,23 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
       audioUrlRef.current = URL.createObjectURL(audioBlobRef.current)
     }
 
-    const audio = new Audio(audioUrlRef.current)
-    audioElementRef.current = audio
+    // Reuse the existing audio element if it hasn't ended; only create a new
+    // one on first play or after the previous playback reached its end.
+    if (!audioElementRef.current || audioElementRef.current.ended) {
+      const audio = new Audio(audioUrlRef.current)
+      audioElementRef.current = audio
 
-    audio.ontimeupdate = () => {
-      setPlaybackTime(audio.currentTime)
+      audio.ontimeupdate = () => {
+        setPlaybackTime(audio.currentTime)
+      }
+
+      audio.onended = () => {
+        setIsPlaying(false)
+        setPlaybackTime(0)
+      }
     }
 
-    audio.onended = () => {
-      setIsPlaying(false)
-      setPlaybackTime(0)
-    }
-
-    audio.play().catch(() => {
+    audioElementRef.current.play().catch(() => {
       setIsPlaying(false)
     })
     setIsPlaying(true)

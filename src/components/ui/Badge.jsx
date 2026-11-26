@@ -3,7 +3,7 @@ const variantClasses = {
   accent: 'border-accent/25 bg-accent/10 text-accent',
   positive: 'border-sentiment-positive/25 bg-sentiment-positive/10 text-sentiment-positive',
   neutral: 'border-line bg-surface-elevated text-ink-secondary',
-  negative: 'border-sentiment-negative/25 bg-sentiment-negative/10 text-rose-300',
+  negative: 'border-sentiment-negative/25 bg-sentiment-negative/10 text-rose-400',
 }
 
 /**
