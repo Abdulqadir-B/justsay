@@ -1,21 +1,39 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { createClient } from '../lib/supabase.js'
 import ReviewCard from './ReviewCard.jsx'
+import { EmptyState, Toast } from './ui/index.js'
 import { MessageSquare } from 'lucide-react'
 
-export default function ReviewFeed({ businessId, initialReviews, onNewReview, onKeywordClick }) {
+/**
+ * Live customer review feed subscribed to Supabase Realtime inserts.
+ */
+export default function ReviewFeed({
+  businessId,
+  initialReviews,
+  onNewReview,
+  onKeywordClick,
+  emptyAction = null,
+}) {
   const [reviews, setReviews] = useState(initialReviews)
   const [newReviewIds, setNewReviewIds] = useState(new Set())
-  const [toast, setToast] = useState(null)
+  const [toastMessage, setToastMessage] = useState(null)
+  const toastTimerRef = useRef(null)
 
   const showToast = useCallback((message) => {
-    setToast(message)
-    setTimeout(() => setToast(null), 3000)
+    setToastMessage(message)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3500)
   }, [])
 
   useEffect(() => {
     setReviews(initialReviews)
   }, [initialReviews])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     const supabase = createClient()
@@ -32,9 +50,9 @@ export default function ReviewFeed({ businessId, initialReviews, onNewReview, on
         },
         (payload) => {
           const newReview = payload.new
-          setReviews((prev) => [newReview, ...prev])
+          setReviews((prev) => [newReview, ...prev.filter((r) => r.id !== newReview.id)])
           setNewReviewIds((prev) => new Set(prev).add(newReview.id))
-          showToast('New review received')
+          showToast('New voice review received')
           onNewReview?.(newReview)
 
           setTimeout(() => {
@@ -55,37 +73,31 @@ export default function ReviewFeed({ businessId, initialReviews, onNewReview, on
 
   return (
     <div className="relative">
-      {/* Toast */}
-      {toast && (
-        <div className="fixed right-4 top-4 z-50 toast-enter">
-          <div className="flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 shadow-xl">
-            <div className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span className="text-xs font-medium text-zinc-100">{toast}</span>
-          </div>
-        </div>
-      )}
+      <Toast
+        message={toastMessage}
+        visible={Boolean(toastMessage)}
+        onDismiss={() => setToastMessage(null)}
+      />
 
-      {/* Reviews List */}
-      <div className="space-y-3">
-        {reviews.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-850 bg-zinc-900/20 py-12 text-center">
-            <MessageSquare className="mb-2 h-8 w-8 text-zinc-600" />
-            <p className="text-sm font-medium text-zinc-400">No reviews yet</p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Customer reviews will stream here in real time.
-            </p>
-          </div>
-        ) : (
-          reviews.map((review) => (
+      {reviews.length === 0 ? (
+        <EmptyState
+          icon={<MessageSquare className="h-5 w-5" />}
+          title="No reviews yet"
+          description="Share your review link or QR code. Customer feedback will appear here in real time."
+          action={emptyAction}
+        />
+      ) : (
+        <div className="space-y-3">
+          {reviews.map((review) => (
             <ReviewCard
               key={review.id}
               review={review}
               isNew={newReviewIds.has(review.id)}
               onKeywordClick={onKeywordClick}
             />
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
