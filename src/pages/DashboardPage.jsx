@@ -2,14 +2,23 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createClient } from '../lib/supabase.js'
 import {
+  generateQrPngDataUrl,
+  generateQrSvgString,
+  slugifyFilename,
+  triggerDownload,
+} from '../lib/qr.js'
+import { exportReviewsToCsv } from '../lib/csv.js'
+import {
   AlertCircle,
   Calendar,
   Check,
   Copy,
   Download,
   ExternalLink,
+  FileDown,
   Hash,
   Link as LinkIcon,
+  Loader2,
   MessageSquare,
   Printer,
   QrCode,
@@ -33,6 +42,7 @@ import StatCard from '../components/StatCard.jsx'
 import ReviewFeed from '../components/ReviewFeed.jsx'
 import ReviewCard from '../components/ReviewCard.jsx'
 import OnboardingCard from '../components/OnboardingCard.jsx'
+import BusinessSettingsForm from '../components/BusinessSettingsForm.jsx'
 import {
   Badge,
   Button,
@@ -44,6 +54,15 @@ import {
   Select,
   buttonStyles,
 } from '../components/ui/index.js'
+
+const PAGE_SIZE = 20
+
+function getSinceIso(dateRange) {
+  const days =
+    dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : dateRange === '90d' ? 90 : null
+  if (!days) return null
+  return new Date(Date.now() - days * 86400000).toISOString()
+}
 
 function getReviewsPerDay(reviews) {
   const now = new Date()
@@ -133,16 +152,88 @@ export default function DashboardPage() {
   const navigate = useNavigate()
   const [business, setBusiness] = useState(null)
   const [reviews, setReviews] = useState([])
+  const [totalReviewsCount, setTotalReviewsCount] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [exportingCsv, setExportingCsv] = useState(false)
+  const [serverStats, setServerStats] = useState(null)
+  const [serverKeywords, setServerKeywords] = useState(null)
+  const [qrPngUrl, setQrPngUrl] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [noBusinessFound, setNoBusinessFound] = useState(false)
   const [userEmail, setUserEmail] = useState('')
   const [copied, setCopied] = useState(false)
-  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'reviews' | 'share'
+  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'reviews' | 'share' | 'settings'
   const [reviewSearch, setReviewSearch] = useState('')
   const [sentimentFilter, setSentimentFilter] = useState('all')
   const [dateRange, setDateRange] = useState('all') // 'all' | '7d' | '30d' | '90d'
   const [sortBy, setSortBy] = useState('newest')
+
+  const fetchServerAnalytics = useCallback(async (supabase, businessId, rangeKey) => {
+    const sinceIso = getSinceIso(rangeKey)
+    try {
+      const [statsRes, keywordsRes] = await Promise.all([
+        supabase.rpc('get_business_review_stats', {
+          p_business_id: businessId,
+          p_since: sinceIso,
+        }),
+        supabase.rpc('get_business_top_keywords', {
+          p_business_id: businessId,
+          p_since: sinceIso,
+          p_limit: 8,
+        }),
+      ])
+
+      if (!statsRes.error && statsRes.data?.[0]) {
+        const row = statsRes.data[0]
+        setServerStats({
+          totalReviews: Number(row.total_reviews) || 0,
+          averageStarRating: Number(row.average_star_rating) || 0,
+          averageSentimentScore: Number(row.average_sentiment_score) || 0,
+          positiveCount: Number(row.positive_count) || 0,
+          neutralCount: Number(row.neutral_count) || 0,
+          negativeCount: Number(row.negative_count) || 0,
+          weeklyCount: Number(row.weekly_count) || 0,
+          dailyCounts: Array.isArray(row.daily_counts) ? row.daily_counts : null,
+        })
+      } else {
+        setServerStats(null)
+      }
+
+      if (!keywordsRes.error && Array.isArray(keywordsRes.data)) {
+        setServerKeywords(
+          keywordsRes.data.map((k) => ({ keyword: k.keyword, count: Number(k.count) || 0 }))
+        )
+      } else {
+        setServerKeywords(null)
+      }
+    } catch {
+      // Fall back to client-computed stats if migration 009 is not yet applied
+      setServerStats(null)
+      setServerKeywords(null)
+    }
+  }, [])
+
+  const fetchReviewsPage = useCallback(async (supabase, businessId, rangeKey, offset = 0) => {
+    let query = supabase
+      .from('reviews')
+      .select('*', { count: 'exact' })
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+
+    const sinceIso = getSinceIso(rangeKey)
+    if (sinceIso) {
+      query = query.gte('created_at', sinceIso)
+    }
+
+    const { data, count, error } = await query.range(offset, offset + PAGE_SIZE - 1)
+    if (error) throw error
+
+    return {
+      rows: data ?? [],
+      totalCount: typeof count === 'number' ? count : (data ?? []).length,
+    }
+  }, [])
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true)
@@ -178,18 +269,13 @@ export default function DashboardPage() {
       setNoBusinessFound(false)
       setBusiness(bizData)
 
-      const { data: reviewsData, error: reviewsError } = await supabase
-        .from('reviews')
-        .select('*')
-        .eq('business_id', bizData.id)
-        .order('created_at', { ascending: false })
-        .limit(100)
+      const [{ rows, totalCount }] = await Promise.all([
+        fetchReviewsPage(supabase, bizData.id, dateRange, 0),
+        fetchServerAnalytics(supabase, bizData.id, dateRange),
+      ])
 
-      if (reviewsError) {
-        throw reviewsError
-      }
-
-      setReviews(reviewsData ?? [])
+      setReviews(rows)
+      setTotalReviewsCount(totalCount)
     } catch (err) {
       if (import.meta.env.DEV) {
         console.error('Dashboard load error:', err)
@@ -198,11 +284,36 @@ export default function DashboardPage() {
     } finally {
       setLoading(false)
     }
-  }, [navigate])
+  }, [navigate, dateRange, fetchReviewsPage, fetchServerAnalytics])
 
   useEffect(() => {
     fetchDashboardData()
   }, [fetchDashboardData])
+
+  const handleLoadMore = useCallback(async () => {
+    if (!business?.id || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const supabase = createClient()
+      const { rows, totalCount } = await fetchReviewsPage(
+        supabase,
+        business.id,
+        dateRange,
+        reviews.length
+      )
+      setReviews((prev) => {
+        const existingIds = new Set(prev.map((r) => r.id))
+        return [...prev, ...rows.filter((r) => !existingIds.has(r.id))]
+      })
+      setTotalReviewsCount(totalCount)
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('Load more reviews error:', err)
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [business?.id, dateRange, fetchReviewsPage, loadingMore, reviews.length])
 
   const handleLogout = useCallback(async () => {
     const supabase = createClient()
@@ -210,17 +321,30 @@ export default function DashboardPage() {
     navigate('/login')
   }, [navigate])
 
-  const handleNewReview = useCallback((review) => {
-    setReviews((prev) => [review, ...prev.filter((r) => r.id !== review.id)])
-  }, [])
-
-  const stats = useMemo(() => calculateStats(reviews), [reviews])
-  const chartData = useMemo(() => getReviewsPerDay(reviews), [reviews])
-  const totalWeeklyReviews = useMemo(
-    () => chartData.reduce((sum, d) => sum + d.reviews, 0),
-    [chartData]
+  const handleNewReview = useCallback(
+    (review) => {
+      setReviews((prev) => [review, ...prev.filter((r) => r.id !== review.id)])
+      setTotalReviewsCount((c) => c + 1)
+      if (business?.id) {
+        const supabase = createClient()
+        fetchServerAnalytics(supabase, business.id, dateRange)
+      }
+    },
+    [business?.id, dateRange, fetchServerAnalytics]
   )
-  const topKeywords = useMemo(() => getTopKeywords(reviews), [reviews])
+
+  const clientStats = useMemo(() => calculateStats(reviews), [reviews])
+  const stats = serverStats ?? clientStats
+  const clientChartData = useMemo(() => getReviewsPerDay(reviews), [reviews])
+  const chartData = serverStats?.dailyCounts ?? clientChartData
+  const totalWeeklyReviews = useMemo(
+    () =>
+      serverStats?.weeklyCount ??
+      chartData.reduce((sum, d) => sum + (Number(d.reviews) || 0), 0),
+    [serverStats?.weeklyCount, chartData]
+  )
+  const clientTopKeywords = useMemo(() => getTopKeywords(reviews), [reviews])
+  const topKeywords = serverKeywords ?? clientTopKeywords
 
   const sentimentChartData = useMemo(
     () => [
@@ -232,6 +356,78 @@ export default function DashboardPage() {
   )
 
   const reviewUrl = business ? `${window.location.origin}/review/${business.id}` : ''
+
+  useEffect(() => {
+    let active = true
+    if (!reviewUrl) {
+      setQrPngUrl('')
+      return
+    }
+    generateQrPngDataUrl(reviewUrl, 600)
+      .then((url) => {
+        if (active) setQrPngUrl(url)
+      })
+      .catch(() => {
+        if (active) setQrPngUrl('')
+      })
+    return () => {
+      active = false
+    }
+  }, [reviewUrl])
+
+  const handleDownloadQrPng = useCallback(() => {
+    if (!qrPngUrl) return
+    triggerDownload(qrPngUrl, `${slugifyFilename(business?.name)}-qr.png`)
+  }, [qrPngUrl, business?.name])
+
+  const handleDownloadQrSvg = useCallback(async () => {
+    if (!reviewUrl) return
+    const svgString = await generateQrSvgString(reviewUrl)
+    if (!svgString) return
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    triggerDownload(url, `${slugifyFilename(business?.name)}-qr.svg`)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }, [reviewUrl, business?.name])
+
+  const handleExportCsv = useCallback(async () => {
+    if (!business?.id || exportingCsv) return
+    setExportingCsv(true)
+    try {
+      const supabase = createClient()
+      let query = supabase
+        .from('reviews')
+        .select('created_at, star_rating, sentiment, sentiment_score, keywords, transcript')
+        .eq('business_id', business.id)
+        .order('created_at', { ascending: false })
+        .limit(5000)
+
+      const sinceIso = getSinceIso(dateRange)
+      if (sinceIso) {
+        query = query.gte('created_at', sinceIso)
+      }
+      if (sentimentFilter !== 'all') {
+        query = query.eq('sentiment', sentimentFilter)
+      }
+
+      const { data, error } = await query
+      if (error) throw error
+
+      const rowsToExport = (data ?? []).filter((r) => {
+        if (!reviewSearch.trim()) return true
+        const text = `${r.transcript || ''} ${(r.keywords || []).join(' ')}`.toLowerCase()
+        return text.includes(reviewSearch.toLowerCase().trim())
+      })
+
+      exportReviewsToCsv(rowsToExport, business.name)
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('CSV export error:', err)
+      }
+    } finally {
+      setExportingCsv(false)
+    }
+  }, [business?.id, business?.name, dateRange, sentimentFilter, reviewSearch, exportingCsv])
 
   const handleCopy = useCallback(() => {
     if (!reviewUrl) return
@@ -341,19 +537,21 @@ export default function DashboardPage() {
           ? 'Last 90 days'
           : ''
 
+  const hasMoreReviews = reviews.length < totalReviewsCount
+
   return (
     <DashboardShell
       business={business}
       userEmail={userEmail}
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      reviewCount={reviews.length}
+      reviewCount={totalReviewsCount || reviews.length}
       onLogout={handleLogout}
     >
       {/* ─── TAB 1: OVERVIEW ─── */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          <header className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
                 Overview
@@ -361,6 +559,29 @@ export default function DashboardPage() {
               <p className="mt-1 text-body text-ink-secondary">
                 Live voice review activity and sentiment for {business?.name}.
               </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Overview date range"
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+                options={[
+                  { value: 'all', label: 'All time' },
+                  { value: '7d', label: 'Last 7 days' },
+                  { value: '30d', label: 'Last 30 days' },
+                  { value: '90d', label: 'Last 90 days' },
+                ]}
+              />
+              <Button
+                variant="secondary"
+                size="md"
+                loading={exportingCsv}
+                disabled={stats.totalReviews === 0}
+                onClick={handleExportCsv}
+              >
+                <FileDown className="h-4 w-4" aria-hidden="true" />
+                Export CSV
+              </Button>
             </div>
           </header>
 
@@ -654,16 +875,26 @@ export default function DashboardPage() {
       {/* ─── TAB 2: REVIEWS ─── */}
       {activeTab === 'reviews' && (
         <div className="space-y-5">
-          <header className="flex flex-col gap-1 border-b border-line-subtle pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className="flex flex-col gap-3 border-b border-line-subtle pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
                 Reviews
               </h1>
               <p className="mt-1 text-body text-ink-secondary">
-                Showing {filteredReviews.length} of {reviews.length} voice review
-                {filteredReviews.length === 1 ? '' : 's'}.
+                Showing {filteredReviews.length} of {totalReviewsCount || reviews.length} voice review
+                {(totalReviewsCount || reviews.length) === 1 ? '' : 's'}.
               </p>
             </div>
+            <Button
+              variant="secondary"
+              size="md"
+              loading={exportingCsv}
+              disabled={(totalReviewsCount || reviews.length) === 0}
+              onClick={handleExportCsv}
+            >
+              <FileDown className="h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </Button>
           </header>
 
           {/* Filters */}
@@ -795,14 +1026,35 @@ export default function DashboardPage() {
               }
             />
           ) : (
-            <div className="grid gap-3">
-              {filteredReviews.map((review) => (
-                <ReviewCard
-                  key={review.id}
-                  review={review}
-                  onKeywordClick={handleKeywordClick}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid gap-3">
+                {filteredReviews.map((review) => (
+                  <ReviewCard
+                    key={review.id}
+                    review={review}
+                    onKeywordClick={handleKeywordClick}
+                  />
+                ))}
+              </div>
+              {hasMoreReviews && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    loading={loadingMore}
+                    onClick={handleLoadMore}
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Loading more...
+                      </>
+                    ) : (
+                      `Load more (${totalReviewsCount - reviews.length} remaining)`
+                    )}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -816,7 +1068,7 @@ export default function DashboardPage() {
               Share &amp; QR code
             </h1>
             <p className="mt-1 text-body text-ink-secondary">
-              Share your link or print the QR card so customers can leave a 15-second voice review.
+              Share your link or print the QR card so customers can leave a {business?.review_length_seconds || 15}-second voice review.
             </p>
           </header>
 
@@ -871,11 +1123,17 @@ export default function DashboardPage() {
           <Card variant="default" padding="lg" className="space-y-6">
             <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
               <div className="shrink-0 rounded-card border border-line bg-white p-3.5">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(reviewUrl)}`}
-                  alt={`QR code to leave a voice review for ${business?.name || 'this business'}`}
-                  className="h-40 w-40"
-                />
+                {qrPngUrl ? (
+                  <img
+                    src={qrPngUrl}
+                    alt={`QR code to leave a voice review for ${business?.name || 'this business'}`}
+                    className="h-40 w-40"
+                  />
+                ) : (
+                  <div className="flex h-40 w-40 items-center justify-center text-caption text-zinc-500">
+                    Generating QR...
+                  </div>
+                )}
               </div>
 
               <div className="flex-1 space-y-3 text-center sm:text-left">
@@ -886,20 +1144,28 @@ export default function DashboardPage() {
                   </h2>
                 </div>
                 <p className="text-body text-ink-secondary">
-                  Place this QR code on counters, receipts, or table tents. Scanning opens your 15-second voice review page right in the customer&apos;s phone browser.
+                  Place this QR code on counters, receipts, or table tents. Scanning opens your {business?.review_length_seconds || 15}-second voice review page right in the customer&apos;s phone browser.
                 </p>
 
-                <div className="no-print flex flex-col gap-2 pt-2 sm:flex-row">
-                  <a
-                    href={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(reviewUrl)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download="justsay-qr.png"
-                    className={buttonStyles({ variant: 'secondary', size: 'md' })}
+                <div className="no-print flex flex-wrap gap-2 pt-2">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={!qrPngUrl}
+                    onClick={handleDownloadQrPng}
                   >
                     <Download className="h-4 w-4" aria-hidden="true" />
-                    Download QR PNG
-                  </a>
+                    Download PNG
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={!reviewUrl}
+                    onClick={handleDownloadQrSvg}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    Download SVG
+                  </Button>
                   <Button variant="secondary" size="md" onClick={() => window.print()}>
                     <Printer className="h-4 w-4" aria-hidden="true" />
                     Print QR card
@@ -914,7 +1180,7 @@ export default function DashboardPage() {
                 {business?.name}
               </p>
               <p className="mt-1 text-caption text-ink-secondary print:text-zinc-700">
-                Scan to share a 15-second voice review. No app or sign-in required.
+                Scan to share a {business?.review_length_seconds || 15}-second voice review. No app or sign-in required.
               </p>
             </div>
           </Card>
@@ -932,6 +1198,16 @@ export default function DashboardPage() {
               <li>New transcripts, ratings, and keywords appear automatically on your Overview tab.</li>
             </ul>
           </Card>
+        </div>
+      )}
+
+      {/* ─── TAB 4: SETTINGS ─── */}
+      {activeTab === 'settings' && (
+        <div className="mx-auto max-w-2xl">
+          <BusinessSettingsForm
+            business={business}
+            onBusinessUpdated={(updated) => setBusiness(updated)}
+          />
         </div>
       )}
     </DashboardShell>

@@ -16,6 +16,9 @@ export default function ReviewPage({ isDemo = false }) {
   const resolvedBusinessId = isDemo ? DEMO_BUSINESS_ID : businessId
 
   const [businessName, setBusinessName] = useState(null)
+  const [businessLogoUrl, setBusinessLogoUrl] = useState(null)
+  const [customPrompt, setCustomPrompt] = useState(null)
+  const [reviewLengthSeconds, setReviewLengthSeconds] = useState(15)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -27,16 +30,30 @@ export default function ReviewPage({ isDemo = false }) {
     async function fetchBusiness() {
       try {
         const supabase = createClient()
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from('public_businesses')
-          .select('name')
+          .select('name, logo_url, custom_prompt, review_length_seconds')
           .eq('id', resolvedBusinessId)
           .maybeSingle()
+
+        // Graceful fallback if migration 009 is not yet applied
+        if (error) {
+          const fallback = await supabase
+            .from('public_businesses')
+            .select('name')
+            .eq('id', resolvedBusinessId)
+            .maybeSingle()
+          data = fallback.data
+          error = fallback.error
+        }
 
         if (error || !data) {
           setNotFound(true)
         } else {
           setBusinessName(data.name)
+          setBusinessLogoUrl(data.logo_url || null)
+          setCustomPrompt(data.custom_prompt || null)
+          setReviewLengthSeconds(Number(data.review_length_seconds) || 15)
         }
       } catch {
         setNotFound(true)
@@ -327,9 +344,18 @@ export default function ReviewPage({ isDemo = false }) {
         <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
           {/* Header with neutral label & prominent business name */}
           <header className="space-y-3">
+            {!isDemo && businessLogoUrl && (
+              <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-card border border-line bg-surface-card">
+                <img
+                  src={businessLogoUrl}
+                  alt={`${businessName} logo`}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
             <Badge variant="default">
               <Mic className="h-3 w-3 text-accent" aria-hidden="true" />
-              {isDemo ? 'Interactive demo' : '15-second voice review'}
+              {isDemo ? 'Interactive demo' : `${reviewLengthSeconds}-second voice review`}
             </Badge>
             <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary sm:text-heading-lg">
               {isDemo ? 'Try a voice review' : businessName}
@@ -337,13 +363,17 @@ export default function ReviewPage({ isDemo = false }) {
             <p className="text-body text-ink-secondary">
               {isDemo
                 ? 'Record up to 15 seconds to see the transcript, sentiment, and keywords.'
-                : `Share quick voice feedback for ${businessName} in up to 15 seconds.`}
+                : customPrompt || `Share quick voice feedback for ${businessName} in up to ${reviewLengthSeconds} seconds.`}
             </p>
           </header>
 
           {/* Hero Recorder Card */}
           <Card variant="default" padding="lg" className="w-full">
-            <VoiceRecorder onSubmit={handleSubmit} isSubmitting={isSubmitting} />
+            <VoiceRecorder
+              onSubmit={handleSubmit}
+              isSubmitting={isSubmitting}
+              maxSeconds={isDemo ? 15 : reviewLengthSeconds}
+            />
 
             {!isSubmitting && (
               <div className="mt-6 flex items-center justify-center gap-2 border-t border-line-subtle pt-4 text-caption text-ink-muted">

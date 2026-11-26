@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, MessageSquare, QrCode } from 'lucide-react'
+import { LayoutDashboard, LogOut, MessageSquare, QrCode, Settings } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo.jsx'
 import { Badge, Button } from './ui/index.js'
@@ -7,6 +7,7 @@ const navItems = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'reviews', label: 'Reviews', icon: MessageSquare },
   { id: 'share', label: 'Share', icon: QrCode },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
 /**
@@ -139,7 +140,7 @@ export default function DashboardShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile dashboard"
-        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line-subtle bg-surface/95 px-2 pt-1 pb-safe backdrop-blur-md lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line-subtle bg-surface/95 px-2 pt-1 pb-safe backdrop-blur-md lg:hidden"
       >
         {navItems.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id

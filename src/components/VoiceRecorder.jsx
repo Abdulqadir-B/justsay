@@ -2,8 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { Mic, Square, Play, Pause, RotateCcw, Send, Loader2, Volume2, AlertCircle } from 'lucide-react'
 import { Button } from './ui/index.js'
 
-const MAX_RECORDING_SECONDS = 15
-const MAX_RECORDING_MS = MAX_RECORDING_SECONDS * 1000
+const DEFAULT_MAX_SECONDS = 15
 const RING_RADIUS = 52
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
@@ -54,10 +53,12 @@ function getRecorderError(err) {
 }
 
 /**
- * Mobile-first 15-second voice recorder with circular progress, live waveform,
+ * Mobile-first voice recorder with circular progress, live waveform,
  * cross-browser MIME fallbacks (WebM -> MP4 -> Ogg), and explicit error states.
  */
-export default function VoiceRecorder({ onSubmit, isSubmitting }) {
+export default function VoiceRecorder({ onSubmit, isSubmitting, maxSeconds = DEFAULT_MAX_SECONDS }) {
+  const maxRecordingSeconds = Number(maxSeconds) > 0 ? Number(maxSeconds) : DEFAULT_MAX_SECONDS
+  const maxRecordingMs = maxRecordingSeconds * 1000
   const [state, setState] = useState('idle') // 'idle' | 'requesting' | 'recording' | 'recorded' | 'error'
   const [elapsedMs, setElapsedMs] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -232,7 +233,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
         audioBlobRef.current = blob
 
         const measuredElapsedSec = Math.min(
-          MAX_RECORDING_SECONDS,
+          maxRecordingSeconds,
           Math.max(0.5, (Date.now() - recordStartTimeRef.current) / 1000)
         )
         setAudioDuration(measuredElapsedSec)
@@ -244,7 +245,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
         const tempAudio = new Audio(url)
         tempAudio.onloadedmetadata = () => {
           if (Number.isFinite(tempAudio.duration) && tempAudio.duration > 0) {
-            setAudioDuration(Math.min(MAX_RECORDING_SECONDS, tempAudio.duration))
+            setAudioDuration(Math.min(maxRecordingSeconds, tempAudio.duration))
           }
         }
       }
@@ -255,9 +256,9 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
       setState('recording')
 
       progressIntervalRef.current = setInterval(() => {
-        const nextElapsed = Math.min(MAX_RECORDING_MS, Date.now() - recordStartTimeRef.current)
+        const nextElapsed = Math.min(maxRecordingMs, Date.now() - recordStartTimeRef.current)
         setElapsedMs(nextElapsed)
-        if (nextElapsed >= MAX_RECORDING_MS && progressIntervalRef.current) {
+        if (nextElapsed >= maxRecordingMs && progressIntervalRef.current) {
           clearInterval(progressIntervalRef.current)
         }
       }, 100)
@@ -331,8 +332,8 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
     await onSubmit(audioBlobRef.current, cleanType)
   }, [onSubmit])
 
-  const remainingSeconds = Math.max(0, Math.ceil((MAX_RECORDING_MS - elapsedMs) / 1000))
-  const progressRatio = Math.min(1, Math.max(0, elapsedMs / MAX_RECORDING_MS))
+  const remainingSeconds = Math.max(0, Math.ceil((maxRecordingMs - elapsedMs) / 1000))
+  const progressRatio = Math.min(1, Math.max(0, elapsedMs / maxRecordingMs))
   const dashOffset = RING_CIRCUMFERENCE * (1 - progressRatio)
 
   // Processing state takes precedence while submitting
@@ -365,7 +366,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
             type="button"
             onClick={startRecording}
             disabled={isSubmitting}
-            aria-label="Start 15-second voice review recording"
+            aria-label={`Start ${maxRecordingSeconds}-second voice review recording`}
             className="group relative flex h-28 w-28 cursor-pointer items-center justify-center rounded-full border border-accent/30 bg-accent text-accent-foreground shadow-elevated transition-transform duration-base ease-smooth hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-surface-card"
           >
             <span
@@ -378,7 +379,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting }) {
           <div className="text-center">
             <p className="text-body-lg font-semibold text-ink-primary">Tap to record</p>
             <p className="mt-1 text-body text-ink-secondary">
-              Speak naturally for up to 15 seconds
+              Speak naturally for up to {maxRecordingSeconds} seconds
             </p>
           </div>
         </div>
