@@ -9,8 +9,6 @@ const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const REVIEW_LENGTH_OPTIONS = [
   { value: '10', label: '10s' },
   { value: '15', label: '15s' },
-  { value: '20', label: '20s' },
-  { value: '30', label: '30s' },
 ]
 
 /**
@@ -70,9 +68,10 @@ function formatRetryMessage(actionLabel, seconds) {
 export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
   const [name, setName] = useState(business?.name || '')
   const [customPrompt, setCustomPrompt] = useState(business?.custom_prompt || '')
-  const [reviewLength, setReviewLength] = useState(
-    String(business?.review_length_seconds || 15)
-  )
+  const [reviewLength, setReviewLength] = useState(() => {
+    const val = Number(business?.review_length_seconds)
+    return val === 10 || val === 15 ? String(val) : '15'
+  })
   const [logoUrl, setLogoUrl] = useState(business?.logo_url || '')
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -213,7 +212,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
     }
 
     const durationSec = Number(reviewLength)
-    if (![10, 15, 20, 30].includes(durationSec)) {
+    if (![10, 15].includes(durationSec)) {
       setError('Please select a valid review length.')
       return
     }
