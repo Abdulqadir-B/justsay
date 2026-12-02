@@ -265,7 +265,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting, maxSeconds = DEF
 
       recordingTimeoutRef.current = setTimeout(() => {
         stopRecording()
-      }, MAX_RECORDING_MS)
+      }, maxRecordingMs)
     } catch (err) {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop())
@@ -274,7 +274,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting, maxSeconds = DEF
       setErrorInfo(getRecorderError(err))
       setState('error')
     }
-  }, [revokeAudioUrl, stopRecording])
+  }, [maxRecordingMs, maxRecordingSeconds, revokeAudioUrl, stopRecording])
 
   const handlePlayPause = useCallback(() => {
     if (!audioBlobRef.current) return
@@ -492,7 +492,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting, maxSeconds = DEF
                 <span>Preview recording</span>
               </div>
               <span className="font-mono text-caption tabular-nums text-ink-secondary">
-                {playbackTime.toFixed(1)}s / {(audioDuration || MAX_RECORDING_SECONDS).toFixed(1)}s
+                {playbackTime.toFixed(1)}s / {(audioDuration || maxRecordingSeconds).toFixed(1)}s
               </span>
             </div>
 
