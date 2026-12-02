@@ -18,7 +18,6 @@ import {
   FileDown,
   Hash,
   Link as LinkIcon,
-  Loader2,
   MessageSquare,
   Printer,
   QrCode,
@@ -1044,14 +1043,9 @@ export default function DashboardPage() {
                     loading={loadingMore}
                     onClick={handleLoadMore}
                   >
-                    {loadingMore ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Loading more...
-                      </>
-                    ) : (
-                      `Load more (${totalReviewsCount - reviews.length} remaining)`
-                    )}
+                    {loadingMore
+                      ? 'Loading more...'
+                      : `Load more (${totalReviewsCount - reviews.length} remaining)`}
                   </Button>
                 </div>
               )}
