@@ -1,7 +1,7 @@
 import { LayoutDashboard, LogOut, MessageSquare, QrCode, Settings } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo.jsx'
-import { Badge, Button } from './ui/index.js'
+import { Button } from './ui/index.js'
 
 const navItems = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -40,9 +40,6 @@ export default function DashboardShell({
               <p className="truncate text-body font-semibold text-ink-primary" title={business.name}>
                 {business.name}
               </p>
-              <Badge variant="accent" dot dotPulse className="shrink-0">
-                Live
-              </Badge>
             </div>
           </div>
         )}
@@ -113,9 +110,6 @@ export default function DashboardShell({
               <span className="truncate text-body font-semibold text-ink-primary">
                 {business.name}
               </span>
-              <Badge variant="accent" dot dotPulse className="shrink-0">
-                Live
-              </Badge>
             </div>
           )}
         </div>

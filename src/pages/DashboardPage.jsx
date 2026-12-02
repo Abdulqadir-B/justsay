@@ -18,7 +18,6 @@ import {
   FileDown,
   Hash,
   Link as LinkIcon,
-  Loader2,
   MessageSquare,
   Printer,
   QrCode,
@@ -788,7 +787,7 @@ export default function DashboardPage() {
           {/* Top Keywords & Recent Feed */}
           <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
             {/* Top Keywords */}
-            <Card variant="default" padding="md" className="h-fit">
+            <Card variant="default" padding="md" className="h-fit lg:sticky lg:top-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-body font-semibold text-ink-primary">Top keywords</h2>
@@ -838,17 +837,14 @@ export default function DashboardPage() {
             </Card>
 
             {/* Recent Feed */}
-            <div>
-              <div className="mb-3 flex items-center justify-between gap-3">
+            <Card variant="default" padding="md" className="h-fit">
+              <div className="mb-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-body font-semibold text-ink-primary">Recent reviews</h2>
-                  <Badge variant="accent" dot dotPulse>
-                    Live
-                  </Badge>
                 </div>
                 {reviews.length > 0 && (
                   <Button variant="ghost" size="sm" onClick={() => setActiveTab('reviews')}>
-                    View all ({reviews.length})
+                    View all ({totalReviewsCount || reviews.length})
                   </Button>
                 )}
               </div>
@@ -856,7 +852,7 @@ export default function DashboardPage() {
               {business && (
                 <ReviewFeed
                   businessId={business.id}
-                  initialReviews={reviews.slice(0, 5)}
+                  initialReviews={reviews.slice(0, 3)}
                   onNewReview={handleNewReview}
                   onKeywordClick={handleKeywordClick}
                   emptyAction={
@@ -867,7 +863,7 @@ export default function DashboardPage() {
                   }
                 />
               )}
-            </div>
+            </Card>
           </div>
         </div>
       )}
@@ -1044,14 +1040,9 @@ export default function DashboardPage() {
                     loading={loadingMore}
                     onClick={handleLoadMore}
                   >
-                    {loadingMore ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Loading more...
-                      </>
-                    ) : (
-                      `Load more (${totalReviewsCount - reviews.length} remaining)`
-                    )}
+                    {loadingMore
+                      ? 'Loading more...'
+                      : `Load more (${totalReviewsCount - reviews.length} remaining)`}
                   </Button>
                 </div>
               )}

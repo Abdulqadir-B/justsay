@@ -1,7 +1,7 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { createClient } from '../lib/supabase.js'
-import { AlertCircle, Check, ImagePlus, Loader2, Trash2 } from 'lucide-react'
-import { Button, Card, Input, SegmentedControl } from './ui/index.js'
+import { AlertCircle, Check, ImagePlus, Trash2 } from 'lucide-react'
+import { Button, Card, Input, SegmentedControl, Toast } from './ui/index.js'
 
 const MAX_INPUT_LOGO_BYTES = 2 * 1024 * 1024 // 2 MB raw input before canvas resize
 const MAX_LOGO_DIMENSION = 512
@@ -10,7 +10,6 @@ const REVIEW_LENGTH_OPTIONS = [
   { value: '10', label: '10s' },
   { value: '15', label: '15s' },
   { value: '20', label: '20s' },
-  { value: '30', label: '30s' },
 ]
 
 /**
@@ -70,15 +69,22 @@ function formatRetryMessage(actionLabel, seconds) {
 export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
   const [name, setName] = useState(business?.name || '')
   const [customPrompt, setCustomPrompt] = useState(business?.custom_prompt || '')
-  const [reviewLength, setReviewLength] = useState(
-    String(business?.review_length_seconds || 15)
-  )
+  const [reviewLength, setReviewLength] = useState(() => {
+    const val = Number(business?.review_length_seconds)
+    return val === 10 || val === 15 || val === 20 ? String(val) : '15'
+  })
   const [logoUrl, setLogoUrl] = useState(business?.logo_url || '')
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [savedMessage, setSavedMessage] = useState(null)
   const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    if (!savedMessage) return
+    const timer = setTimeout(() => setSavedMessage(null), 4000)
+    return () => clearTimeout(timer)
+  }, [savedMessage])
 
   const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -207,7 +213,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
     }
 
     const durationSec = Number(reviewLength)
-    if (![10, 15, 20, 30].includes(durationSec)) {
+    if (![10, 15, 20].includes(durationSec)) {
       setError('Please select a valid review length.')
       return
     }
@@ -242,6 +248,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
 
   return (
     <div className="space-y-5">
+      <Toast message={savedMessage} onDismiss={() => setSavedMessage(null)} />
       <header className="border-b border-line-subtle pb-4">
         <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
           Settings
@@ -380,16 +387,19 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
             />
           </div>
 
-          <div className="flex justify-end border-t border-line-subtle pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line-subtle pt-4">
+            {savedMessage && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 text-body font-medium text-accent"
+              >
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {savedMessage}
+              </span>
+            )}
             <Button type="submit" variant="primary" size="md" loading={saving}>
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Saving...
-                </>
-              ) : (
-                'Save changes'
-              )}
+              {saving ? 'Saving...' : 'Save changes'}
             </Button>
           </div>
         </form>
