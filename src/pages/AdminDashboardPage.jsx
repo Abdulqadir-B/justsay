@@ -12,7 +12,6 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Smile,
   Star,
   Users,
 } from 'lucide-react'
@@ -20,7 +19,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
   XAxis,
@@ -194,15 +192,6 @@ export default function AdminDashboardPage() {
     [businesses, searchQuery, sortBy, sortDir]
   )
 
-  const sentimentChartData = useMemo(
-    () => [
-      { label: 'Positive', count: kpis.positiveCount, color: '#10b981' },
-      { label: 'Neutral', count: kpis.neutralCount, color: '#f59e0b' },
-      { label: 'Negative', count: kpis.negativeCount, color: '#ef4444' },
-    ],
-    [kpis]
-  )
-
   function handleExportCsv() {
     if (filteredBusinesses.length === 0) {
       setToast({ message: 'No businesses to export.', variant: 'error' })
@@ -307,7 +296,7 @@ export default function AdminDashboardPage() {
               Platform Vitals
             </h1>
             <p className="mt-1 text-body text-ink-secondary">
-              Monitor businesses, review volume, sentiment health, and system activity.
+              Businesses, review volume, ratings, and system activity at a glance.
             </p>
           </div>
 
@@ -355,25 +344,6 @@ export default function AdminDashboardPage() {
                 icon={<Building2 className="h-4 w-4" />}
               />
               <StatCard
-                title="Total Reviews"
-                value={kpis.totalReviews.toLocaleString()}
-                badge={`${kpis.periodReviews} in range`}
-                subtitle="Verified voice reviews collected"
-                icon={<MessageSquare className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Avg Rating & Sentiment"
-                value={`${kpis.averageStarRating.toFixed(2)} ★`}
-                badge={`${kpis.positivePct}% positive`}
-                subtitle={`Sentiment score ${Math.round(kpis.averageSentimentScore * 100)}/100`}
-                segments={[
-                  { pct: kpis.positivePct, color: 'bg-accent' },
-                  { pct: kpis.neutralPct, color: 'bg-warning' },
-                  { pct: kpis.negativePct, color: 'bg-danger' },
-                ]}
-                icon={<Star className="h-4 w-4" />}
-              />
-              <StatCard
                 title="Active Businesses"
                 value={kpis.activeBusinesses.toLocaleString()}
                 badge={`${kpis.activePct}% active`}
@@ -381,11 +351,30 @@ export default function AdminDashboardPage() {
                 progress={kpis.activePct}
                 icon={<Users className="h-4 w-4" />}
               />
+              <StatCard
+                title="Total Reviews"
+                value={kpis.totalReviews.toLocaleString()}
+                badge={`${kpis.periodReviews} in range`}
+                subtitle="Verified voice reviews collected"
+                icon={<MessageSquare className="h-4 w-4" />}
+              />
+              <StatCard
+                title="Average Rating"
+                value={
+                  kpis.periodReviews > 0 ? `${kpis.averageStarRating.toFixed(2)} ★` : '—'
+                }
+                subtitle={
+                  kpis.periodReviews > 0
+                    ? `Across ${kpis.periodReviews.toLocaleString()} reviews in range`
+                    : 'No reviews in selected range'
+                }
+                icon={<Star className="h-4 w-4" />}
+              />
             </section>
 
             {/* System & Demo Pulse Strip */}
             <Card variant="default" padding="sm" className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-4 text-caption text-ink-secondary">
+              <div className="flex flex-wrap items-center gap-6 text-caption text-ink-secondary">
                 <span className="flex items-center gap-1.5 font-medium text-ink-primary">
                   <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
                   System Pulse
@@ -403,11 +392,6 @@ export default function AdminDashboardPage() {
                     {kpis.rateLimitBuckets24h.toLocaleString()}
                   </strong>
                 </span>
-              </div>
-              <div className="flex items-center gap-3 text-caption">
-                <span className="text-accent">Positive: {kpis.positiveCount}</span>
-                <span className="text-warning">Neutral: {kpis.neutralCount}</span>
-                <span className="text-danger">Negative: {kpis.negativeCount}</span>
               </div>
             </Card>
 
@@ -470,59 +454,21 @@ export default function AdminDashboardPage() {
                 </div>
               </Card>
 
-              {/* Sentiment & Star Breakdown */}
-              <Card variant="default" padding="md">
+              {/* Star Rating Distribution */}
+              <Card variant="default" padding="md" className="flex flex-col justify-between">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div>
                     <h2 className="text-body font-semibold text-ink-primary">
-                      Sentiment Breakdown
+                      Rating Distribution
                     </h2>
                     <p className="mt-0.5 text-caption text-ink-muted">
-                      Review sentiment in selected range
+                      Star breakdown in selected range
                     </p>
                   </div>
-                  <Smile className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  <Star className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                 </div>
 
-                <div className="h-44">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={sentimentChartData}
-                      layout="vertical"
-                      margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
-                      barCategoryGap="24%"
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1f1f24" horizontal={false} />
-                      <XAxis
-                        type="number"
-                        allowDecimals={false}
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: '#a1a1aa', fontSize: 12 }}
-                      />
-                      <YAxis
-                        type="category"
-                        dataKey="label"
-                        axisLine={false}
-                        tickLine={false}
-                        width={64}
-                        tick={{ fill: '#f4f4f5', fontSize: 12 }}
-                      />
-                      <RechartsTooltip
-                        content={<AdminChartTooltip />}
-                        cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
-                      />
-                      <Bar dataKey="count" name="Reviews" radius={[0, 4, 4, 0]} maxBarSize={24}>
-                        {sentimentChartData.map((entry) => (
-                          <Cell key={entry.label} fill={entry.color} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-
-                {/* Star Rating Mini Distribution */}
-                <div className="mt-4 space-y-1.5 border-t border-line-subtle pt-3">
+                <div className="flex flex-1 flex-col justify-center space-y-3.5 py-2">
                   {(analytics?.rating_distribution || [])
                     .slice()
                     .reverse()
@@ -532,17 +478,21 @@ export default function AdminDashboardPage() {
                           ? Math.round((Number(item.count) / kpis.periodReviews) * 100)
                           : 0
                       return (
-                        <div key={item.rating} className="flex items-center gap-2 text-caption">
-                          <span className="w-8 font-mono text-ink-secondary">{item.rating}★</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-elevated">
+                        <div key={item.rating} className="space-y-1">
+                          <div className="flex items-center justify-between text-caption">
+                            <span className="font-mono font-medium text-ink-primary">
+                              {item.rating} ★
+                            </span>
+                            <span className="font-mono text-ink-secondary">
+                              {item.count} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
                             <div
-                              className="h-full bg-accent transition-all duration-slow"
+                              className="h-full rounded-full bg-accent transition-all duration-slow"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="w-10 text-right font-mono text-ink-muted">
-                            {item.count}
-                          </span>
                         </div>
                       )
                     })}
@@ -631,15 +581,6 @@ export default function AdminDashboardPage() {
                         <th className="py-2.5 pr-4 text-right">
                           <button
                             type="button"
-                            onClick={() => handleSort('positive_pct')}
-                            className="inline-flex items-center gap-1 hover:text-ink-primary cursor-pointer"
-                          >
-                            Positive <ArrowUpDown className="h-3 w-3" />
-                          </button>
-                        </th>
-                        <th className="py-2.5 pr-4 text-right">
-                          <button
-                            type="button"
                             onClick={() => handleSort('last_review_at')}
                             className="inline-flex items-center gap-1 hover:text-ink-primary cursor-pointer"
                           >
@@ -687,11 +628,6 @@ export default function AdminDashboardPage() {
                           <td className="py-3 pr-4 text-right font-mono tabular-nums text-ink-primary">
                             {Number(biz.total_reviews) > 0
                               ? `${Number(biz.average_star_rating).toFixed(2)} ★`
-                              : '—'}
-                          </td>
-                          <td className="py-3 pr-4 text-right font-mono tabular-nums text-ink-secondary">
-                            {Number(biz.total_reviews) > 0
-                              ? `${Number(biz.positive_pct).toFixed(1)}%`
                               : '—'}
                           </td>
                           <td className="py-3 pr-4 text-right text-caption text-ink-muted">
