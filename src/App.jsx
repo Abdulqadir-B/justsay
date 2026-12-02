@@ -9,6 +9,7 @@ import PageSeo from './components/PageSeo.jsx'
 
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage.jsx'))
 const ReviewPage = lazy(() => import('./pages/ReviewPage.jsx'))
 
 function RouteLoading() {
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/demo" element={<ReviewPage isDemo />} />
           <Route path="/review/:businessId" element={<ReviewPage />} />
           <Route path="*" element={<NotFoundPage />} />
@@ -70,6 +72,16 @@ function RouteSeo() {
       <PageSeo
         title="Business Dashboard | JustSay"
         description="Manage voice reviews, customer sentiment, ratings, and review links in your JustSay dashboard."
+        noindex
+      />
+    )
+  }
+
+  if (pathname === '/admin') {
+    return (
+      <PageSeo
+        title="Admin Analytics | JustSay"
+        description="Platform-wide analytics and vitals for JustSay administrators."
         noindex
       />
     )
