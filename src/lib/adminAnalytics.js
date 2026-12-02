@@ -49,9 +49,6 @@ export function deriveAdminKpis(totals = {}) {
     positivePct,
     neutralPct,
     negativePct,
-    demoReviewsTotal: Number(totals.demo_reviews_total ?? 0),
-    demoReviewsPeriod: Number(totals.demo_reviews_period ?? 0),
-    rateLimitBuckets24h: Number(totals.rate_limit_buckets_24h ?? 0),
   }
 }
 

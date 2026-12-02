@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Activity,
   ArrowLeft,
   ArrowUpDown,
   Building2,
@@ -356,13 +355,6 @@ export default function AdminDashboardPage() {
                 badge={`${kpis.periodReviews} in range`}
                 subtitle="Voice reviews collected"
                 icon={<MessageSquare className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Demo Reviews"
-                value={kpis.demoReviewsTotal.toLocaleString()}
-                badge={`${kpis.demoReviewsPeriod} in range`}
-                subtitle={`Rate-limit buckets (24h): ${kpis.rateLimitBuckets24h.toLocaleString()}`}
-                icon={<Activity className="h-4 w-4" />}
               />
             </section>
 

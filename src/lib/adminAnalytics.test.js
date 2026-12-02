@@ -31,9 +31,6 @@ test('deriveAdminKpis computes percentages and handles empty totals safely', () 
     positive_count: 14,
     neutral_count: 4,
     negative_count: 2,
-    demo_reviews_total: 12,
-    demo_reviews_period: 5,
-    rate_limit_buckets_24h: 2,
   })
 
   assert.equal(populated.activePct, 40)
@@ -41,8 +38,6 @@ test('deriveAdminKpis computes percentages and handles empty totals safely', () 
   assert.equal(populated.neutralPct, 20)
   assert.equal(populated.negativePct, 10)
   assert.equal(populated.averageStarRating, 4.35)
-  assert.equal(populated.demoReviewsTotal, 12)
-  assert.equal(populated.rateLimitBuckets24h, 2)
 })
 
 test('filterAndSortBusinesses filters by name/email and sorts deterministically', () => {
