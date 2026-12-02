@@ -2,19 +2,67 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createClient } from '../lib/supabase.js'
 import {
-  MessageSquare, TrendingUp, Star,
-  Loader2, Link as LinkIcon, Copy, Check, ExternalLink,
-  Search, X, ArrowUpDown, QrCode, Download
+  generateQrPngDataUrl,
+  generateQrSvgString,
+  slugifyFilename,
+  triggerDownload,
+} from '../lib/qr.js'
+import { exportReviewsToCsv } from '../lib/csv.js'
+import {
+  AlertCircle,
+  Calendar,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileDown,
+  Hash,
+  Link as LinkIcon,
+  Loader2,
+  MessageSquare,
+  Printer,
+  QrCode,
+  Search,
+  Smile,
+  Star,
+  X,
 } from 'lucide-react'
-import Navbar from '../components/Navbar.jsx'
-import BrandLogo from '../components/BrandLogo.jsx'
+import {
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+} from 'recharts'
+import DashboardShell from '../components/DashboardShell.jsx'
 import StatCard from '../components/StatCard.jsx'
 import ReviewFeed from '../components/ReviewFeed.jsx'
 import ReviewCard from '../components/ReviewCard.jsx'
+import OnboardingCard from '../components/OnboardingCard.jsx'
+import BusinessSettingsForm from '../components/BusinessSettingsForm.jsx'
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, CartesianGrid,
-} from 'recharts'
+  Badge,
+  Button,
+  Card,
+  DashboardSkeleton,
+  EmptyState,
+  Input,
+  SegmentedControl,
+  Select,
+  buttonStyles,
+} from '../components/ui/index.js'
+
+const PAGE_SIZE = 20
+
+function getSinceIso(dateRange) {
+  const days =
+    dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : dateRange === '90d' ? 90 : null
+  if (!days) return null
+  return new Date(Date.now() - days * 86400000).toISOString()
+}
 
 function getReviewsPerDay(reviews) {
   const now = new Date()
@@ -69,191 +117,203 @@ function calculateStats(reviews) {
   }
 }
 
-function CustomTooltip({ active, payload, label }) {
-  if (active && payload && payload.length) {
-    return (
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 shadow-xl">
-        <p className="text-[11px] font-medium text-zinc-400">{label}</p>
-        <p className="text-xs font-semibold text-zinc-100 mt-0.5">
-          {payload[0].value} review{payload[0].value !== 1 ? 's' : ''}
-        </p>
-      </div>
-    )
+function getTopKeywords(reviews, limit = 8) {
+  const counts = new Map()
+  for (const review of reviews) {
+    if (!Array.isArray(review.keywords)) continue
+    for (const raw of review.keywords) {
+      const term = String(raw || '').trim().toLowerCase()
+      if (!term) continue
+      counts.set(term, (counts.get(term) || 0) + 1)
+    }
   }
-  return null
+
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([keyword, count]) => ({ keyword, count }))
 }
 
-// ── Onboarding ───────────────────────────────────────────────────────────────
-function OnboardingCard({ userEmail, onCreated }) {
-  const [businessName, setBusinessName] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [err, setErr] = useState(null)
-
-  async function handleCreate(e) {
-    e.preventDefault()
-    const cleanBusinessName = businessName.trim()
-    if (!cleanBusinessName || cleanBusinessName.length > 120) {
-      setErr('Enter a business name between 1 and 120 characters.')
-      return
-    }
-    setSaving(true)
-    setErr(null)
-    try {
-      const supabase = createClient()
-      const { data: rateLimitData, error: rateLimitError } = await supabase.rpc(
-        'consume_business_creation_limit'
-      )
-
-      if (rateLimitError) {
-        setErr('Business setup is temporarily unavailable. Please try again.')
-        return
-      }
-
-      if (!rateLimitData?.[0]?.allowed) {
-        setErr('Too many setup attempts. Please try again later.')
-        return
-      }
-
-      const { data, error } = await supabase
-        .from('businesses')
-        .insert({ name: cleanBusinessName, owner_email: userEmail })
-        .select()
-        .single()
-      if (error) {
-        setErr('Unable to create the business profile. Please try again.')
-        return
-      }
-      onCreated(data)
-    } catch {
-      setErr('Something went wrong. Please try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
+function ChartTooltip({ active, payload, label, unitLabel = 'review' }) {
+  if (!active || !payload?.length) return null
+  const val = payload[0].value
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="mb-7 flex flex-col items-center gap-3">
-          <BrandLogo size="lg" showName={false} />
-          <div className="text-center">
-            <h1 className="text-xl font-semibold tracking-tight text-white">Welcome to JustSay</h1>
-            <p className="mt-1 text-xs text-zinc-400">Set up your business name to start collecting voice reviews.</p>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-800/90 bg-[#121215] p-6 shadow-xl">
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div>
-              <label htmlFor="businessName" className="block text-xs font-medium text-zinc-400 mb-1.5">
-                Business Name
-              </label>
-              <input
-                id="businessName"
-                type="text"
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="e.g. Acme Coffee Co."
-                maxLength={120}
-                required
-                autoFocus
-                className="input-subtle"
-              />
-              <p className="mt-1.5 text-[11px] text-zinc-500">Account: {userEmail}</p>
-            </div>
-
-            {err && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
-                {err}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={saving || !businessName.trim()}
-              className="btn-primary w-full py-2.5 mt-2"
-            >
-              {saving ? (
-                <span className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Creating Business...
-                </span>
-              ) : (
-                'Create Business Profile'
-              )}
-            </button>
-          </form>
-        </div>
-      </div>
+    <div className="rounded-control border border-line-strong bg-surface-elevated px-3 py-2 shadow-elevated">
+      <p className="text-caption font-medium text-ink-secondary">{label}</p>
+      <p className="mt-0.5 font-mono text-body font-semibold text-ink-primary">
+        {val} {unitLabel}
+        {val !== 1 ? 's' : ''}
+      </p>
     </div>
   )
 }
 
-// ── Dashboard ─────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const navigate = useNavigate()
   const [business, setBusiness] = useState(null)
   const [reviews, setReviews] = useState([])
+  const [totalReviewsCount, setTotalReviewsCount] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [exportingCsv, setExportingCsv] = useState(false)
+  const [serverStats, setServerStats] = useState(null)
+  const [serverKeywords, setServerKeywords] = useState(null)
+  const [qrPngUrl, setQrPngUrl] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [noBusinessFound, setNoBusinessFound] = useState(false)
   const [userEmail, setUserEmail] = useState('')
   const [copied, setCopied] = useState(false)
-  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'reviews' | 'share'
+  const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'reviews' | 'share' | 'settings'
   const [reviewSearch, setReviewSearch] = useState('')
-  const [sentimentFilter, setSentimentFilter] = useState('all') // 'all' | 'positive' | 'neutral' | 'negative'
-  const [sortBy, setSortBy] = useState('newest') // 'newest' | 'highest_rating' | 'lowest_rating' | 'highest_sentiment'
+  const [sentimentFilter, setSentimentFilter] = useState('all')
+  const [dateRange, setDateRange] = useState('all') // 'all' | '7d' | '30d' | '90d'
+  const [sortBy, setSortBy] = useState('newest')
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const supabase = createClient()
+  const fetchServerAnalytics = useCallback(async (supabase, businessId, rangeKey) => {
+    const sinceIso = getSinceIso(rangeKey)
+    try {
+      const [statsRes, keywordsRes] = await Promise.all([
+        supabase.rpc('get_business_review_stats', {
+          p_business_id: businessId,
+          p_since: sinceIso,
+        }),
+        supabase.rpc('get_business_top_keywords', {
+          p_business_id: businessId,
+          p_since: sinceIso,
+          p_limit: 8,
+        }),
+      ])
 
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!user) {
-          navigate('/login')
-          return
-        }
-        setUserEmail(user.email ?? '')
-
-        const { data: bizData, error: bizError } = await supabase
-          .from('businesses')
-          .select('*')
-          .eq('owner_email', user.email)
-          .maybeSingle()
-
-        if (bizError) {
-          if (import.meta.env.DEV) {
-            console.error('Error fetching business:', bizError)
-          }
-        }
-
-        if (!bizData) {
-          setNoBusinessFound(true)
-          setLoading(false)
-          return
-        }
-
-        setBusiness(bizData)
-
-        const { data: reviewsData } = await supabase
-          .from('reviews')
-          .select('*')
-          .eq('business_id', bizData.id)
-          .order('created_at', { ascending: false })
-          .limit(100)
-
-        setReviews(reviewsData ?? [])
-      } catch {
-        if (import.meta.env.DEV) {
-          console.error('Dashboard load error')
-        }
-      } finally {
-        setLoading(false)
+      if (!statsRes.error && statsRes.data?.[0]) {
+        const row = statsRes.data[0]
+        setServerStats({
+          totalReviews: Number(row.total_reviews) || 0,
+          averageStarRating: Number(row.average_star_rating) || 0,
+          averageSentimentScore: Number(row.average_sentiment_score) || 0,
+          positiveCount: Number(row.positive_count) || 0,
+          neutralCount: Number(row.neutral_count) || 0,
+          negativeCount: Number(row.negative_count) || 0,
+          weeklyCount: Number(row.weekly_count) || 0,
+          dailyCounts: Array.isArray(row.daily_counts) ? row.daily_counts : null,
+        })
+      } else {
+        setServerStats(null)
       }
+
+      if (!keywordsRes.error && Array.isArray(keywordsRes.data)) {
+        setServerKeywords(
+          keywordsRes.data.map((k) => ({ keyword: k.keyword, count: Number(k.count) || 0 }))
+        )
+      } else {
+        setServerKeywords(null)
+      }
+    } catch {
+      // Fall back to client-computed stats if migration 009 is not yet applied
+      setServerStats(null)
+      setServerKeywords(null)
+    }
+  }, [])
+
+  const fetchReviewsPage = useCallback(async (supabase, businessId, rangeKey, offset = 0) => {
+    let query = supabase
+      .from('reviews')
+      .select('*', { count: 'exact' })
+      .eq('business_id', businessId)
+      .order('created_at', { ascending: false })
+
+    const sinceIso = getSinceIso(rangeKey)
+    if (sinceIso) {
+      query = query.gte('created_at', sinceIso)
     }
 
-    fetchData()
-  }, [navigate])
+    const { data, count, error } = await query.range(offset, offset + PAGE_SIZE - 1)
+    if (error) throw error
+
+    return {
+      rows: data ?? [],
+      totalCount: typeof count === 'number' ? count : (data ?? []).length,
+    }
+  }, [])
+
+  const fetchDashboardData = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    setNoBusinessFound(false)
+    try {
+      const supabase = createClient()
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        navigate('/login')
+        return
+      }
+      setUserEmail(user.email ?? '')
+
+      const { data: bizData, error: bizError } = await supabase
+        .from('businesses')
+        .select('*')
+        .eq('owner_email', user.email)
+        .maybeSingle()
+
+      if (bizError) {
+        throw bizError
+      }
+
+      if (!bizData) {
+        setNoBusinessFound(true)
+        return
+      }
+
+      setNoBusinessFound(false)
+      setBusiness(bizData)
+
+      const [{ rows, totalCount }] = await Promise.all([
+        fetchReviewsPage(supabase, bizData.id, dateRange, 0),
+        fetchServerAnalytics(supabase, bizData.id, dateRange),
+      ])
+
+      setReviews(rows)
+      setTotalReviewsCount(totalCount)
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('Dashboard load error:', err)
+      }
+      setLoadError('Unable to load your dashboard right now. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }, [navigate, dateRange, fetchReviewsPage, fetchServerAnalytics])
+
+  useEffect(() => {
+    fetchDashboardData()
+  }, [fetchDashboardData])
+
+  const handleLoadMore = useCallback(async () => {
+    if (!business?.id || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const supabase = createClient()
+      const { rows, totalCount } = await fetchReviewsPage(
+        supabase,
+        business.id,
+        dateRange,
+        reviews.length
+      )
+      setReviews((prev) => {
+        const existingIds = new Set(prev.map((r) => r.id))
+        return [...prev, ...rows.filter((r) => !existingIds.has(r.id))]
+      })
+      setTotalReviewsCount(totalCount)
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('Load more reviews error:', err)
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [business?.id, dateRange, fetchReviewsPage, loadingMore, reviews.length])
 
   const handleLogout = useCallback(async () => {
     const supabase = createClient()
@@ -261,17 +321,113 @@ export default function DashboardPage() {
     navigate('/login')
   }, [navigate])
 
-  const handleNewReview = useCallback((review) => {
-    setReviews((prev) => [review, ...prev.filter(r => r.id !== review.id)])
-  }, [])
+  const handleNewReview = useCallback(
+    (review) => {
+      setReviews((prev) => [review, ...prev.filter((r) => r.id !== review.id)])
+      setTotalReviewsCount((c) => c + 1)
+      if (business?.id) {
+        const supabase = createClient()
+        fetchServerAnalytics(supabase, business.id, dateRange)
+      }
+    },
+    [business?.id, dateRange, fetchServerAnalytics]
+  )
 
-  const stats = useMemo(() => calculateStats(reviews), [reviews])
-  const chartData = useMemo(() => getReviewsPerDay(reviews), [reviews])
-  const totalWeeklyReviews = useMemo(() => chartData.reduce((sum, d) => sum + d.reviews, 0), [chartData])
+  const clientStats = useMemo(() => calculateStats(reviews), [reviews])
+  const stats = serverStats ?? clientStats
+  const clientChartData = useMemo(() => getReviewsPerDay(reviews), [reviews])
+  const chartData = serverStats?.dailyCounts ?? clientChartData
+  const totalWeeklyReviews = useMemo(
+    () =>
+      serverStats?.weeklyCount ??
+      chartData.reduce((sum, d) => sum + (Number(d.reviews) || 0), 0),
+    [serverStats?.weeklyCount, chartData]
+  )
+  const clientTopKeywords = useMemo(() => getTopKeywords(reviews), [reviews])
+  const topKeywords = serverKeywords ?? clientTopKeywords
 
-  const reviewUrl = business
-    ? `${window.location.origin}/review/${business.id}`
-    : ''
+  const sentimentChartData = useMemo(
+    () => [
+      { label: 'Positive', count: stats.positiveCount, color: '#22c55e' },
+      { label: 'Neutral', count: stats.neutralCount, color: '#a1a1aa' },
+      { label: 'Negative', count: stats.negativeCount, color: '#f43f5e' },
+    ],
+    [stats.negativeCount, stats.neutralCount, stats.positiveCount]
+  )
+
+  const reviewUrl = business ? `${window.location.origin}/review/${business.id}` : ''
+
+  useEffect(() => {
+    let active = true
+    if (!reviewUrl) {
+      setQrPngUrl('')
+      return
+    }
+    generateQrPngDataUrl(reviewUrl, 600)
+      .then((url) => {
+        if (active) setQrPngUrl(url)
+      })
+      .catch(() => {
+        if (active) setQrPngUrl('')
+      })
+    return () => {
+      active = false
+    }
+  }, [reviewUrl])
+
+  const handleDownloadQrPng = useCallback(() => {
+    if (!qrPngUrl) return
+    triggerDownload(qrPngUrl, `${slugifyFilename(business?.name)}-qr.png`)
+  }, [qrPngUrl, business?.name])
+
+  const handleDownloadQrSvg = useCallback(async () => {
+    if (!reviewUrl) return
+    const svgString = await generateQrSvgString(reviewUrl)
+    if (!svgString) return
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    triggerDownload(url, `${slugifyFilename(business?.name)}-qr.svg`)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }, [reviewUrl, business?.name])
+
+  const handleExportCsv = useCallback(async () => {
+    if (!business?.id || exportingCsv) return
+    setExportingCsv(true)
+    try {
+      const supabase = createClient()
+      let query = supabase
+        .from('reviews')
+        .select('created_at, star_rating, sentiment, sentiment_score, keywords, transcript')
+        .eq('business_id', business.id)
+        .order('created_at', { ascending: false })
+        .limit(5000)
+
+      const sinceIso = getSinceIso(dateRange)
+      if (sinceIso) {
+        query = query.gte('created_at', sinceIso)
+      }
+      if (sentimentFilter !== 'all') {
+        query = query.eq('sentiment', sentimentFilter)
+      }
+
+      const { data, error } = await query
+      if (error) throw error
+
+      const rowsToExport = (data ?? []).filter((r) => {
+        if (!reviewSearch.trim()) return true
+        const text = `${r.transcript || ''} ${(r.keywords || []).join(' ')}`.toLowerCase()
+        return text.includes(reviewSearch.toLowerCase().trim())
+      })
+
+      exportReviewsToCsv(rowsToExport, business.name)
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.error('CSV export error:', err)
+      }
+    } finally {
+      setExportingCsv(false)
+    }
+  }, [business?.id, business?.name, dateRange, sentimentFilter, reviewSearch, exportingCsv])
 
   const handleCopy = useCallback(() => {
     if (!reviewUrl) return
@@ -285,13 +441,30 @@ export default function DashboardPage() {
     setActiveTab('reviews')
   }, [])
 
-  // Filtered and sorted reviews for the dedicated Reviews tab
+  const clearReviewFilters = useCallback(() => {
+    setReviewSearch('')
+    setSentimentFilter('all')
+    setDateRange('all')
+  }, [])
+
   const filteredReviews = useMemo(() => {
-    let result = reviews.filter((r) => {
+    const now = Date.now()
+    const rangeMs =
+      dateRange === '7d'
+        ? 7 * 86400000
+        : dateRange === '30d'
+          ? 30 * 86400000
+          : dateRange === '90d'
+            ? 90 * 86400000
+            : null
+
+    const result = reviews.filter((r) => {
       const matchesSentiment = sentimentFilter === 'all' || r.sentiment === sentimentFilter
       const text = `${r.transcript || ''} ${(r.keywords || []).join(' ')}`.toLowerCase()
       const matchesSearch = !reviewSearch.trim() || text.includes(reviewSearch.toLowerCase().trim())
-      return matchesSentiment && matchesSearch
+      const matchesDate =
+        rangeMs === null || now - new Date(r.created_at).getTime() <= rangeMs
+      return matchesSentiment && matchesSearch && matchesDate
     })
 
     if (sortBy === 'highest_rating') {
@@ -301,21 +474,37 @@ export default function DashboardPage() {
     } else if (sortBy === 'highest_sentiment') {
       result.sort((a, b) => (b.sentiment_score ?? 0) - (a.sentiment_score ?? 0))
     } else {
-      // Default: newest
       result.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     }
 
     return result
-  }, [reviews, sentimentFilter, reviewSearch, sortBy])
+  }, [reviews, sentimentFilter, reviewSearch, dateRange, sortBy])
 
   if (loading) {
+    return <DashboardSkeleton />
+  }
+
+  if (loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-6 w-6 text-zinc-400 animate-spin" />
-          <p className="text-xs text-zinc-500">Loading your dashboard...</p>
-        </div>
-      </div>
+      <main className="flex min-h-screen items-center justify-center bg-surface px-4">
+        <Card variant="default" padding="lg" className="w-full max-w-md text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-card border border-sentiment-negative/30 bg-sentiment-negative/10 text-rose-300">
+            <AlertCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 text-heading-sm font-semibold text-ink-primary">
+            Dashboard unavailable
+          </h1>
+          <p className="mt-2 text-body text-ink-secondary">{loadError}</p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button variant="primary" size="md" onClick={fetchDashboardData}>
+              Try again
+            </Button>
+            <Button variant="secondary" size="md" onClick={handleLogout}>
+              Sign out
+            </Button>
+          </div>
+        </Card>
+      </main>
     )
   }
 
@@ -331,291 +520,513 @@ export default function DashboardPage() {
     )
   }
 
+  const positivePct =
+    stats.totalReviews > 0 ? Math.round((stats.positiveCount / stats.totalReviews) * 100) : 0
+  const neutralPct =
+    stats.totalReviews > 0 ? Math.round((stats.neutralCount / stats.totalReviews) * 100) : 0
+  const negativePct =
+    stats.totalReviews > 0 ? Math.round((stats.negativeCount / stats.totalReviews) * 100) : 0
+
+  const hasActiveFilters = Boolean(reviewSearch) || sentimentFilter !== 'all' || dateRange !== 'all'
+  const dateRangeLabel =
+    dateRange === '7d'
+      ? 'Last 7 days'
+      : dateRange === '30d'
+        ? 'Last 30 days'
+        : dateRange === '90d'
+          ? 'Last 90 days'
+          : ''
+
+  const hasMoreReviews = reviews.length < totalReviewsCount
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      {/* Navigation Bar */}
-      <Navbar
-        business={business}
-        userEmail={userEmail}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        reviewCount={reviews.length}
-        onLogout={handleLogout}
-      />
+    <DashboardShell
+      business={business}
+      userEmail={userEmail}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      reviewCount={totalReviewsCount || reviews.length}
+      onLogout={handleLogout}
+    >
+      {/* ─── TAB 1: OVERVIEW ─── */}
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
+                Overview
+              </h1>
+              <p className="mt-1 text-body text-ink-secondary">
+                Live voice review activity and sentiment for {business?.name}.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Overview date range"
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+                options={[
+                  { value: 'all', label: 'All time' },
+                  { value: '7d', label: 'Last 7 days' },
+                  { value: '30d', label: 'Last 30 days' },
+                  { value: '90d', label: 'Last 90 days' },
+                ]}
+              />
+              <Button
+                variant="secondary"
+                size="md"
+                loading={exportingCsv}
+                disabled={stats.totalReviews === 0}
+                onClick={handleExportCsv}
+              >
+                <FileDown className="h-4 w-4" aria-hidden="true" />
+                Export CSV
+              </Button>
+            </div>
+          </header>
 
-      {/* Main Container */}
-      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 flex-1">
-
-        {/* ─── TAB 1: OVERVIEW ─── */}
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* Context-Aware Review Link Banner */}
-            <div className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-[#121215] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300">
-                  <LinkIcon className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-zinc-400">Customer Feedback URL</p>
-                  <p className="truncate text-xs font-mono text-zinc-200 mt-0.5">{reviewUrl}</p>
-                </div>
+          {/* Review Link Banner */}
+          <Card variant="default" padding="sm" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-line bg-surface-elevated text-accent">
+                <LinkIcon className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <a
-                  href={`${reviewUrl}?preview=true`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span>Test Link</span>
-                </a>
-                <button
-                  onClick={handleCopy}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors ${
-                    copied
-                      ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                      : 'bg-zinc-100 text-zinc-950 hover:bg-white'
-                  }`}
-                >
-                  {copied ? (
-                    <><Check className="h-3.5 w-3.5" /> Copied</>
-                  ) : (
-                    <><Copy className="h-3.5 w-3.5" /> Copy Link</>
-                  )}
-                </button>
+              <div className="min-w-0">
+                <p className="text-caption font-medium text-ink-secondary">Customer review link</p>
+                <p className="mt-0.5 truncate font-mono text-body text-ink-primary">{reviewUrl}</p>
               </div>
             </div>
-
-            {/* Metric Stat Cards with Progress & Contextual Breakdowns */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <StatCard
-                title="Total Feedback"
-                value={stats.totalReviews.toString()}
-                badge={stats.totalReviews > 0 ? `${stats.positiveCount} positive` : null}
-                subtitle={`${totalWeeklyReviews} received in the past 7 days`}
-                icon={<MessageSquare className="h-4 w-4" />}
-                progress={stats.totalReviews > 0 ? (stats.positiveCount / stats.totalReviews) * 100 : 0}
-                progressColor="bg-emerald-500"
-              />
-              <StatCard
-                title="Average Sentiment"
-                value={`${Math.round(stats.averageSentimentScore * 100)} / 100`}
-                badge={stats.averageSentimentScore >= 0.7 ? 'Strong positive' : stats.averageSentimentScore >= 0.4 ? 'Neutral' : 'Needs attention'}
-                subtitle="speech transcription AI confidence"
-                icon={<TrendingUp className="h-4 w-4" />}
-                progress={Math.round(stats.averageSentimentScore * 100)}
-                progressColor={stats.averageSentimentScore >= 0.7 ? 'bg-emerald-400' : 'bg-amber-400'}
-              />
-              <StatCard
-                title="Average Rating"
-                value={`★ ${stats.averageStarRating.toFixed(1)}`}
-                badge="out of 5.0"
-                subtitle={stats.totalReviews > 0 ? `From ${stats.totalReviews} verified voice reviews` : 'Awaiting initial reviews'}
-                icon={<Star className="h-4 w-4" />}
-                progress={(stats.averageStarRating / 5) * 100}
-                progressColor="bg-amber-400"
-              />
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                href={`${reviewUrl}?preview=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                Preview
+              </a>
+              <Button variant={copied ? 'secondary' : 'primary'} size="sm" onClick={handleCopy}>
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-accent" aria-hidden="true" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    Copy link
+                  </>
+                )}
+              </Button>
             </div>
+          </Card>
 
-            {/* 7-Day Chart */}
-            <div className="rounded-xl border border-zinc-800 bg-[#121215] p-5">
-              <div className="flex items-center justify-between mb-4">
+          {/* 4 KPI Cards */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              title="Total reviews"
+              value={stats.totalReviews.toString()}
+              subtitle={
+                stats.totalReviews > 0
+                  ? 'All transcribed voice reviews'
+                  : 'Waiting for first review'
+              }
+              icon={<MessageSquare className="h-4 w-4" />}
+            />
+
+            <StatCard
+              title="Average rating"
+              value={stats.totalReviews > 0 ? stats.averageStarRating.toFixed(1) : 'N/A'}
+              badge={stats.totalReviews > 0 ? '/ 5.0' : null}
+              subtitle={
+                stats.totalReviews > 0
+                  ? `Across ${stats.totalReviews} voice review${stats.totalReviews === 1 ? '' : 's'}`
+                  : 'No ratings recorded yet'
+              }
+              icon={<Star className="h-4 w-4 text-amber-400" />}
+              progress={stats.totalReviews > 0 ? (stats.averageStarRating / 5) * 100 : 0}
+              progressColor="bg-amber-400"
+            />
+
+            <StatCard
+              title="Sentiment split"
+              value={stats.totalReviews > 0 ? `${positivePct}%` : 'N/A'}
+              badge={stats.totalReviews > 0 ? 'positive' : null}
+              subtitle={
+                stats.totalReviews > 0
+                  ? `${stats.positiveCount} pos · ${stats.neutralCount} neu · ${stats.negativeCount} neg`
+                  : 'Based on customer tone'
+              }
+              icon={<Smile className="h-4 w-4" />}
+              segments={
+                stats.totalReviews > 0
+                  ? [
+                      { pct: positivePct, color: 'bg-sentiment-positive' },
+                      { pct: neutralPct, color: 'bg-sentiment-neutral' },
+                      { pct: negativePct, color: 'bg-sentiment-negative' },
+                    ]
+                  : null
+              }
+            />
+
+            <StatCard
+              title="Reviews this week"
+              value={totalWeeklyReviews.toString()}
+              badge="Last 7 days"
+              subtitle={
+                totalWeeklyReviews > 0
+                  ? `Avg sentiment ${Math.round(stats.averageSentimentScore * 100)}/100`
+                  : 'None recorded in the past 7 days'
+              }
+              icon={<Calendar className="h-4 w-4" />}
+            />
+          </div>
+
+          {/* Charts + Top Keywords */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Reviews Over Time */}
+            <Card variant="default" padding="md">
+              <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-xs font-medium text-zinc-400">Activity &bull; Last 7 Days</h2>
-                  <p className="text-[11px] text-zinc-500 mt-0.5">
-                    {totalWeeklyReviews > 0
-                      ? `${totalWeeklyReviews} total review${totalWeeklyReviews > 1 ? 's' : ''} received this week`
-                      : 'No reviews recorded in the last 7 days yet'}
+                  <h2 className="text-body font-semibold text-ink-primary">Reviews over time</h2>
+                  <p className="mt-0.5 text-caption text-ink-muted">
+                    Daily volume across the last 7 days
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-zinc-500">Daily volume</span>
+                <Badge variant="default">7 days</Badge>
               </div>
 
-              <div className="h-48">
+              <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} barCategoryGap="25%">
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="#222227"
-                      vertical={false}
-                    />
+                  <BarChart data={chartData} barCategoryGap="24%">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1f1f24" vertical={false} />
                     <XAxis
                       dataKey="day"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#71717a', fontSize: 11 }}
+                      tick={{ fill: '#a1a1aa', fontSize: 12 }}
                     />
                     <YAxis
                       allowDecimals={false}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#71717a', fontSize: 11 }}
-                      width={24}
+                      tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                      width={28}
                     />
-                    <Tooltip
-                      content={<CustomTooltip />}
-                      cursor={{ fill: 'rgba(255, 255, 255, 0.03)' }}
+                    <RechartsTooltip
+                      content={<ChartTooltip />}
+                      cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
                     />
-                    <Bar
-                      dataKey="reviews"
-                      fill="#e4e4e7"
-                      radius={[4, 4, 0, 0]}
-                      maxBarSize={36}
-                    />
+                    <Bar dataKey="reviews" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={32} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+            </Card>
 
-            {/* Recent Live Feed */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xs font-medium text-zinc-400">Recent Customer Feed</h2>
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            {/* Sentiment Distribution */}
+            <Card variant="default" padding="md">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-body font-semibold text-ink-primary">Sentiment distribution</h2>
+                  <p className="mt-0.5 text-caption text-ink-muted">
+                    Breakdown of positive, neutral, and negative feedback
+                  </p>
                 </div>
-                <button
-                  onClick={() => setActiveTab('reviews')}
-                  className="text-xs text-zinc-400 hover:text-zinc-200"
-                >
-                  View all ({reviews.length}) &rarr;
-                </button>
+                {stats.totalReviews > 0 && (
+                  <span className="font-mono text-caption text-ink-secondary">
+                    Avg {Math.round(stats.averageSentimentScore * 100)}/100
+                  </span>
+                )}
               </div>
+
+              {stats.totalReviews === 0 ? (
+                <div className="flex h-52 items-center justify-center rounded-control border border-dashed border-line bg-surface-subtle/50 text-body text-ink-muted">
+                  Sentiment breakdown appears after your first review.
+                </div>
+              ) : (
+                <div className="h-52">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={sentimentChartData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+                      barCategoryGap="26%"
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1f1f24" horizontal={false} />
+                      <XAxis
+                        type="number"
+                        allowDecimals={false}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="label"
+                        axisLine={false}
+                        tickLine={false}
+                        width={68}
+                        tick={{ fill: '#f4f4f5', fontSize: 12 }}
+                      />
+                      <RechartsTooltip
+                        content={<ChartTooltip />}
+                        cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
+                      />
+                      <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={28}>
+                        {sentimentChartData.map((entry) => (
+                          <Cell key={entry.label} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* Top Keywords & Recent Feed */}
+          <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+            {/* Top Keywords */}
+            <Card variant="default" padding="md" className="h-fit">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-body font-semibold text-ink-primary">Top keywords</h2>
+                  <p className="mt-0.5 text-caption text-ink-muted">
+                    Select a keyword to filter matching reviews
+                  </p>
+                </div>
+                <Hash className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+              </div>
+
+              {topKeywords.length === 0 ? (
+                <div className="rounded-control border border-dashed border-line bg-surface-subtle/50 p-6 text-center text-body text-ink-muted">
+                  Recurring themes will appear here once reviews arrive.
+                </div>
+              ) : (
+                <ul className="space-y-2.5">
+                  {topKeywords.map(({ keyword, count }) => {
+                    const maxCount = topKeywords[0].count || 1
+                    const widthPct = Math.round((count / maxCount) * 100)
+                    return (
+                      <li key={keyword}>
+                        <button
+                          type="button"
+                          onClick={() => handleKeywordClick(keyword)}
+                          className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-control border border-transparent p-2 text-left transition-colors hover:border-line hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-body">
+                            <span className="font-medium text-ink-primary group-hover:text-accent">
+                              #{keyword}
+                            </span>
+                            <span className="font-mono text-caption tabular-nums text-ink-secondary">
+                              {count}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                            <div
+                              className="h-full rounded-full bg-accent/80"
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Card>
+
+            {/* Recent Feed */}
+            <div>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-body font-semibold text-ink-primary">Recent reviews</h2>
+                  <Badge variant="accent" dot dotPulse>
+                    Live
+                  </Badge>
+                </div>
+                {reviews.length > 0 && (
+                  <Button variant="ghost" size="sm" onClick={() => setActiveTab('reviews')}>
+                    View all ({reviews.length})
+                  </Button>
+                )}
+              </div>
+
               {business && (
                 <ReviewFeed
                   businessId={business.id}
                   initialReviews={reviews.slice(0, 5)}
                   onNewReview={handleNewReview}
                   onKeywordClick={handleKeywordClick}
+                  emptyAction={
+                    <Button variant="primary" size="md" onClick={() => setActiveTab('share')}>
+                      <QrCode className="h-4 w-4" aria-hidden="true" />
+                      Get QR &amp; review link
+                    </Button>
+                  }
                 />
               )}
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* ─── TAB 2: REVIEWS (Dedicated Full View) ─── */}
-        {activeTab === 'reviews' && (
-          <div className="space-y-5">
-            {/* Header & Filter Controls */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
-              <div>
-                <h1 className="text-lg font-semibold tracking-tight text-white">All Feedback</h1>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Showing {filteredReviews.length} of {reviews.length} customer responses
-                </p>
-              </div>
+      {/* ─── TAB 2: REVIEWS ─── */}
+      {activeTab === 'reviews' && (
+        <div className="space-y-5">
+          <header className="flex flex-col gap-3 border-b border-line-subtle pb-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
+                Reviews
+              </h1>
+              <p className="mt-1 text-body text-ink-secondary">
+                Showing {filteredReviews.length} of {totalReviewsCount || reviews.length} voice review
+                {(totalReviewsCount || reviews.length) === 1 ? '' : 's'}.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="md"
+              loading={exportingCsv}
+              disabled={(totalReviewsCount || reviews.length) === 0}
+              onClick={handleExportCsv}
+            >
+              <FileDown className="h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </Button>
+          </header>
 
-              {/* Filters */}
-              <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
-                {/* Search Input */}
-                <div className="relative w-full sm:w-auto">
-                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-500" />
-                  <input
-                    type="text"
-                    value={reviewSearch}
-                    onChange={(e) => setReviewSearch(e.target.value)}
-                    placeholder="Search keywords or text..."
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-900/60 py-1.5 pl-8 pr-7 text-xs text-zinc-200 placeholder-zinc-500 focus:border-zinc-500 focus:outline-none sm:w-60"
-                  />
-                  {reviewSearch && (
-                    <button
-                      onClick={() => setReviewSearch('')}
-                      className="absolute right-2 top-2 text-zinc-500 hover:text-zinc-300"
-                      title="Clear search"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Sentiment Filter Segment */}
-                <div className="grid w-full grid-cols-4 items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5 text-xs sm:w-auto">
-                  {['all', 'positive', 'neutral', 'negative'].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setSentimentFilter(s)}
-                        className={`rounded-md px-1.5 py-1 text-[11px] font-medium capitalize transition-colors sm:px-2.5 ${
-                        sentimentFilter === s
-                          ? 'bg-zinc-800 text-white shadow-sm'
-                          : 'text-zinc-400 hover:text-zinc-200'
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Sort dropdown */}
-                <div className="relative">
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="w-full cursor-pointer appearance-none rounded-lg border border-zinc-800 bg-zinc-900/70 py-1.5 pl-2.5 pr-7 text-[11px] text-zinc-300 focus:border-zinc-500 focus:outline-none sm:w-auto"
+          {/* Filters */}
+          <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
+            <Input
+              type="text"
+              value={reviewSearch}
+              onChange={(e) => setReviewSearch(e.target.value)}
+              placeholder="Search transcripts or keywords..."
+              aria-label="Search reviews"
+              leftIcon={<Search className="h-4 w-4" />}
+              rightElement={
+                reviewSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setReviewSearch('')}
+                    aria-label="Clear search"
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded text-ink-muted hover:text-ink-primary"
                   >
-                    <option value="newest">Newest First</option>
-                    <option value="highest_rating">Highest Rated</option>
-                    <option value="lowest_rating">Lowest Rated</option>
-                    <option value="highest_sentiment">Highest Sentiment</option>
-                  </select>
-                  <ArrowUpDown className="pointer-events-none absolute right-2 top-2 h-3 w-3 text-zinc-500" />
-                </div>
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null
+              }
+            />
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <SegmentedControl
+                ariaLabel="Filter by sentiment"
+                value={sentimentFilter}
+                onChange={setSentimentFilter}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'positive', label: 'Positive' },
+                  { value: 'neutral', label: 'Neutral' },
+                  { value: 'negative', label: 'Negative' },
+                ]}
+              />
+
+              <div className="grid grid-cols-2 gap-2 sm:flex">
+                <Select
+                  aria-label="Filter by date range"
+                  value={dateRange}
+                  onChange={(e) => setDateRange(e.target.value)}
+                  options={[
+                    { value: 'all', label: 'All time' },
+                    { value: '7d', label: 'Last 7 days' },
+                    { value: '30d', label: 'Last 30 days' },
+                    { value: '90d', label: 'Last 90 days' },
+                  ]}
+                />
+
+                <Select
+                  aria-label="Sort reviews"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  options={[
+                    { value: 'newest', label: 'Newest first' },
+                    { value: 'highest_rating', label: 'Highest rated' },
+                    { value: 'lowest_rating', label: 'Lowest rated' },
+                    { value: 'highest_sentiment', label: 'Highest sentiment' },
+                  ]}
+                />
               </div>
             </div>
+          </div>
 
-            {/* Active Filters Bar if filtered */}
-            {(reviewSearch || sentimentFilter !== 'all') && (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-zinc-500">Active filters:</span>
-                {reviewSearch && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-200">
-                    &ldquo;{reviewSearch}&rdquo;
-                    <button onClick={() => setReviewSearch('')}>
-                      <X className="h-3 w-3 hover:text-white" />
-                    </button>
-                  </span>
-                )}
-                {sentimentFilter !== 'all' && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-200 capitalize">
-                    {sentimentFilter}
-                    <button onClick={() => setSentimentFilter('all')}>
-                      <X className="h-3 w-3 hover:text-white" />
-                    </button>
-                  </span>
-                )}
+          {/* Active Filters */}
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2 text-caption">
+              <span className="text-ink-muted">Active filters:</span>
+              {reviewSearch && (
                 <button
-                  onClick={() => {
-                    setReviewSearch('')
-                    setSentimentFilter('all')
-                  }}
-                  className="text-zinc-500 hover:text-zinc-300 underline ml-2"
+                  type="button"
+                  onClick={() => setReviewSearch('')}
+                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface-elevated px-2.5 py-0.5 text-ink-primary hover:border-line-strong"
                 >
-                  Reset all
+                  <span>&ldquo;{reviewSearch}&rdquo;</span>
+                  <X className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                 </button>
-              </div>
-            )}
+              )}
+              {sentimentFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSentimentFilter('all')}
+                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface-elevated px-2.5 py-0.5 capitalize text-ink-primary hover:border-line-strong"
+                >
+                  <span>{sentimentFilter}</span>
+                  <X className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                </button>
+              )}
+              {dateRange !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setDateRange('all')}
+                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface-elevated px-2.5 py-0.5 text-ink-primary hover:border-line-strong"
+                >
+                  <span>{dateRangeLabel}</span>
+                  <X className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                </button>
+              )}
+              <Button variant="ghost" size="sm" onClick={clearReviewFilters}>
+                Clear all
+              </Button>
+            </div>
+          )}
 
-            {/* Review Cards List */}
-            {filteredReviews.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-850 bg-zinc-900/20 py-16 text-center">
-                <MessageSquare className="h-8 w-8 text-zinc-600 mb-2" />
-                <p className="text-sm font-medium text-zinc-400">No matching reviews</p>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Try adjusting your search query or sentiment filter.
-                </p>
-                {(reviewSearch || sentimentFilter !== 'all') && (
-                  <button
-                    onClick={() => {
-                      setReviewSearch('')
-                      setSentimentFilter('all')
-                    }}
-                    className="btn-secondary px-3 py-1.5 text-xs mt-3"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
-            ) : (
+          {/* Review Cards or Empty State */}
+          {reviews.length === 0 ? (
+            <EmptyState
+              icon={<MessageSquare className="h-5 w-5" />}
+              title="No reviews collected yet"
+              description="Once customers record a 15-second voice review through your link or QR code, their responses will show up here."
+              action={
+                <Button variant="primary" size="md" onClick={() => setActiveTab('share')}>
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                  Share review link
+                </Button>
+              }
+            />
+          ) : filteredReviews.length === 0 ? (
+            <EmptyState
+              icon={<Search className="h-5 w-5" />}
+              title="No matching reviews"
+              description="Try clearing your search query, sentiment filter, or date range."
+              action={
+                <Button variant="secondary" size="md" onClick={clearReviewFilters}>
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-4">
               <div className="grid gap-3">
                 {filteredReviews.map((review) => (
                   <ReviewCard
@@ -625,105 +1036,180 @@ export default function DashboardPage() {
                   />
                 ))}
               </div>
-            )}
-          </div>
-        )}
+              {hasMoreReviews && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    loading={loadingMore}
+                    onClick={handleLoadMore}
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Loading more...
+                      </>
+                    ) : (
+                      `Load more (${totalReviewsCount - reviews.length} remaining)`
+                    )}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
-        {/* ─── TAB 3: SHARE & LINK ─── */}
-        {activeTab === 'share' && (
-          <div className="space-y-6 max-w-3xl mx-auto">
-            <div className="border-b border-zinc-800 pb-4">
-              <h1 className="text-lg font-semibold tracking-tight text-white">Share & Customer Collection</h1>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Share this link or QR code with your customers to collect quick voice reviews.
+      {/* ─── TAB 3: SHARE ─── */}
+      {activeTab === 'share' && (
+        <div className="mx-auto max-w-3xl space-y-6">
+          <header className="no-print border-b border-line-subtle pb-4">
+            <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
+              Share &amp; QR code
+            </h1>
+            <p className="mt-1 text-body text-ink-secondary">
+              Share your link or print the QR card so customers can leave a {business?.review_length_seconds || 15}-second voice review.
+            </p>
+          </header>
+
+          {/* Direct Link Card */}
+          <Card variant="default" padding="lg" className="no-print space-y-4">
+            <div>
+              <label htmlFor="direct-review-url" className="block text-caption font-medium text-ink-secondary">
+                Direct review URL
+              </label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="direct-review-url"
+                  type="text"
+                  readOnly
+                  value={reviewUrl}
+                  className="min-h-[42px] flex-1 select-all rounded-control border border-line bg-surface px-3.5 py-2 font-mono text-body text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                />
+                <div className="flex gap-2 sm:shrink-0">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className="flex-1 sm:flex-none"
+                    onClick={handleCopy}
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="h-4 w-4 text-accent" aria-hidden="true" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" aria-hidden="true" />
+                        Copy
+                      </>
+                    )}
+                  </Button>
+                  <a
+                    href={`${reviewUrl}?preview=true`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonStyles({ variant: 'primary', size: 'md', className: 'flex-1 sm:flex-none' })}
+                  >
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    Preview
+                  </a>
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* QR Code & Printable Counter Card */}
+          <Card variant="default" padding="lg" className="space-y-6">
+            <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+              <div className="shrink-0 rounded-card border border-line bg-white p-3.5">
+                {qrPngUrl ? (
+                  <img
+                    src={qrPngUrl}
+                    alt={`QR code to leave a voice review for ${business?.name || 'this business'}`}
+                    className="h-40 w-40"
+                  />
+                ) : (
+                  <div className="flex h-40 w-40 items-center justify-center text-caption text-zinc-500">
+                    Generating QR...
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 space-y-3 text-center sm:text-left">
+                <div className="flex items-center justify-center gap-2 sm:justify-start">
+                  <QrCode className="h-4 w-4 text-accent" aria-hidden="true" />
+                  <h2 className="text-body-lg font-semibold text-ink-primary">
+                    Printable QR counter card
+                  </h2>
+                </div>
+                <p className="text-body text-ink-secondary">
+                  Place this QR code on counters, receipts, or table tents. Scanning opens your {business?.review_length_seconds || 15}-second voice review page right in the customer&apos;s phone browser.
+                </p>
+
+                <div className="no-print flex flex-wrap gap-2 pt-2">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={!qrPngUrl}
+                    onClick={handleDownloadQrPng}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    Download PNG
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    disabled={!reviewUrl}
+                    onClick={handleDownloadQrSvg}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    Download SVG
+                  </Button>
+                  <Button variant="secondary" size="md" onClick={() => window.print()}>
+                    <Printer className="h-4 w-4" aria-hidden="true" />
+                    Print QR card
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Print-friendly preview strip */}
+            <div className="rounded-control border border-line-subtle bg-surface p-4 text-center print:border-zinc-300 print:bg-white print:text-black">
+              <p className="text-body font-semibold text-ink-primary print:text-black">
+                {business?.name}
+              </p>
+              <p className="mt-1 text-caption text-ink-secondary print:text-zinc-700">
+                Scan to share a {business?.review_length_seconds || 15}-second voice review. No app or sign-in required.
               </p>
             </div>
+          </Card>
 
-            {/* Share Card */}
-            <div className="rounded-xl border border-zinc-800 bg-[#121215] p-6 space-y-5">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Direct Review URL
-                </label>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    type="text"
-                    readOnly
-                    value={reviewUrl}
-                    className="input-subtle font-mono text-xs flex-1 select-all"
-                  />
-                  <div className="flex gap-2 sm:shrink-0">
-                    <button
-                      onClick={handleCopy}
-                      className={`btn-secondary flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-xs sm:flex-none ${
-                        copied ? 'text-emerald-400 border-emerald-500/30' : ''
-                      }`}
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      <span>{copied ? 'Copied' : 'Copy'}</span>
-                    </button>
-                    <a
-                      href={`${reviewUrl}?preview=true`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-primary flex flex-1 items-center justify-center gap-1.5 px-3 py-2 text-xs sm:flex-none"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Open</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
+          {/* Practical Collection Tips */}
+          <Card variant="subtle" padding="md" className="no-print">
+            <h3 className="text-caption font-semibold uppercase tracking-wider text-ink-secondary">
+              Ways to collect more feedback
+            </h3>
+            <ul className="mt-3 list-inside list-disc space-y-2 text-body text-ink-secondary">
+              <li>Place the QR card at checkout or on receipts while the visit is still fresh.</li>
+              <li>
+                Keep the ask casual: <em className="text-ink-primary">&ldquo;Got 15 seconds to tell us how today went?&rdquo;</em>
+              </li>
+              <li>New transcripts, ratings, and keywords appear automatically on your Overview tab.</li>
+            </ul>
+          </Card>
+        </div>
+      )}
 
-              {/* QR Code Section */}
-              <div className="pt-4 border-t border-zinc-800/80 flex flex-col sm:flex-row items-center gap-6">
-                <div className="rounded-xl border border-zinc-800 bg-white p-3 shrink-0">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(reviewUrl)}`}
-                    alt="Review QR Code"
-                    className="h-36 w-36"
-                  />
-                </div>
-
-                <div className="space-y-2 text-center sm:text-left">
-                  <h3 className="text-sm font-medium text-white flex items-center gap-2 justify-center sm:justify-start">
-                    <QrCode className="h-4 w-4 text-zinc-400" />
-                    Printable Table / Counter QR Code
-                  </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed max-w-md">
-                    Print this QR code on receipts, table stands, or packaging. When scanned with any smartphone camera, customers are immediately taken to your voice recording page.
-                  </p>
-                  <div className="pt-1">
-                    <a
-                      href={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(reviewUrl)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download="justsay-qr.png"
-                      className="btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download High-Res QR</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Tips */}
-            <div className="rounded-xl border border-zinc-800/60 bg-zinc-900/30 p-5">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                Tips for Collecting Voice Reviews
-              </h4>
-              <ul className="text-xs text-zinc-400 space-y-1.5 list-disc list-inside">
-                <li>Tell customers it only takes a few seconds: <em>&ldquo;Just tap and say what you enjoyed!&rdquo;</em></li>
-                <li>Voice reviews reduce friction by 80% compared to typing long forms.</li>
-                <li>Sentiment and key highlights will automatically populate in your dashboard in real-time.</li>
-              </ul>
-            </div>
-          </div>
-        )}
-
-      </main>
-    </div>
+      {/* ─── TAB 4: SETTINGS ─── */}
+      {activeTab === 'settings' && (
+        <div className="mx-auto max-w-2xl">
+          <BusinessSettingsForm
+            business={business}
+            onBusinessUpdated={(updated) => setBusiness(updated)}
+          />
+        </div>
+      )}
+    </DashboardShell>
   )
 }

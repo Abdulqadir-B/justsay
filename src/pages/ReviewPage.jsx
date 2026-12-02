@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useSearchParams, Link } from 'react-router-dom'
-import { CheckCircle, AlertCircle, Loader2, ArrowLeft, Eye, ShieldCheck, Star } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, Lock, Mic, Star } from 'lucide-react'
 import VoiceRecorder from '../components/VoiceRecorder.jsx'
 import SentimentBadge from '../components/SentimentBadge.jsx'
+import BrandLogo from '../components/BrandLogo.jsx'
+import { Badge, Button, Card, ReviewPageSkeleton, buttonStyles } from '../components/ui/index.js'
 import { createClient } from '../lib/supabase.js'
 
 const DEMO_BUSINESS_ID = '00000000-0000-4000-8000-000000000001'
@@ -14,6 +16,9 @@ export default function ReviewPage({ isDemo = false }) {
   const resolvedBusinessId = isDemo ? DEMO_BUSINESS_ID : businessId
 
   const [businessName, setBusinessName] = useState(null)
+  const [businessLogoUrl, setBusinessLogoUrl] = useState(null)
+  const [customPrompt, setCustomPrompt] = useState(null)
+  const [reviewLengthSeconds, setReviewLengthSeconds] = useState(15)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -25,16 +30,30 @@ export default function ReviewPage({ isDemo = false }) {
     async function fetchBusiness() {
       try {
         const supabase = createClient()
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from('public_businesses')
-          .select('name')
+          .select('name, logo_url, custom_prompt, review_length_seconds')
           .eq('id', resolvedBusinessId)
           .maybeSingle()
+
+        // Graceful fallback if migration 009 is not yet applied
+        if (error) {
+          const fallback = await supabase
+            .from('public_businesses')
+            .select('name')
+            .eq('id', resolvedBusinessId)
+            .maybeSingle()
+          data = fallback.data
+          error = fallback.error
+        }
 
         if (error || !data) {
           setNotFound(true)
         } else {
           setBusinessName(data.name)
+          setBusinessLogoUrl(data.logo_url || null)
+          setCustomPrompt(data.custom_prompt || null)
+          setReviewLengthSeconds(Number(data.review_length_seconds) || 15)
         }
       } catch {
         setNotFound(true)
@@ -45,121 +64,117 @@ export default function ReviewPage({ isDemo = false }) {
     fetchBusiness()
   }, [resolvedBusinessId])
 
-  const handleSubmit = useCallback(async (audioBlob, mimeType) => {
-    setIsSubmitting(true)
-    setSubmitError(null)
+  const handleSubmit = useCallback(
+    async (audioBlob, mimeType) => {
+      setIsSubmitting(true)
+      setSubmitError(null)
 
-    const tStart = performance.now()
-    try {
-      // Convert blob to base64 using native browser FileReader (fast and non-blocking)
-      const tEncodeStart = performance.now()
-      const audioBase64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onloadend = () => {
-          const res = reader.result
-          const base64 = typeof res === 'string' ? res.split(',')[1] : ''
-          resolve(base64)
-        }
-        reader.onerror = () => reject(new Error('Failed to encode audio'))
-        reader.readAsDataURL(audioBlob)
-      })
-      const encodeTimeMs = (performance.now() - tEncodeStart).toFixed(0)
+      const tStart = performance.now()
+      try {
+        const tEncodeStart = performance.now()
+        const audioBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onloadend = () => {
+            const res = reader.result
+            const base64 = typeof res === 'string' ? res.split(',')[1] : ''
+            resolve(base64)
+          }
+          reader.onerror = () => reject(new Error('Failed to encode audio'))
+          reader.readAsDataURL(audioBlob)
+        })
+        const encodeTimeMs = (performance.now() - tEncodeStart).toFixed(0)
 
-      // Call Supabase Edge Function instead of Next.js API route
-      const tCallStart = performance.now()
-      const supabase = createClient()
-      const { data, error } = await supabase.functions.invoke('process-review', {
-        body: {
-          audioBase64,
-          mimeType,
-          businessId: resolvedBusinessId,
-          demo: isDemo,
-        },
-      })
-      const callTimeSec = ((performance.now() - tCallStart) / 1000).toFixed(2)
-      const totalTimeSec = ((performance.now() - tStart) / 1000).toFixed(2)
+        const tCallStart = performance.now()
+        const supabase = createClient()
+        const { data, error } = await supabase.functions.invoke('process-review', {
+          body: {
+            audioBase64,
+            mimeType,
+            businessId: resolvedBusinessId,
+            demo: isDemo,
+          },
+        })
+        const callTimeSec = ((performance.now() - tCallStart) / 1000).toFixed(2)
+        const totalTimeSec = ((performance.now() - tStart) / 1000).toFixed(2)
 
-      if (import.meta.env.DEV) {
-        const latencyMessage =
-          `[VoiceReview Latency Profile] Total: ${totalTimeSec}s (Client Encode: ${encodeTimeMs}ms, Network+Server: ${callTimeSec}s)`
-        console.log(latencyMessage)
-        if (data?.timings) {
-          console.log('[VoiceReview Server Timings]', data.timings)
-        }
-      }
-
-      if (error || !data?.success) {
-        let technicalMsg = data?.error || error?.message
-        if (error && error.context) {
-          try {
-            const errBody = await error.context.json()
-            if (errBody?.error) technicalMsg = errBody.error
-            if (errBody?.attempts) {
-              if (import.meta.env.DEV) {
-                console.warn('[VoiceReview] Server model attempts diagnostics:', errBody.attempts)
-              }
-            }
-          } catch {
-            // ignore
+        if (import.meta.env.DEV) {
+          console.log(
+            `[VoiceReview Latency Profile] Total: ${totalTimeSec}s (Client Encode: ${encodeTimeMs}ms, Network+Server: ${callTimeSec}s)`
+          )
+          if (data?.timings) {
+            console.log('[VoiceReview Server Timings]', data.timings)
           }
         }
-        if (import.meta.env.DEV) {
-          console.error('[VoiceReview] Edge function error detail:', technicalMsg, error)
+
+        if (error || !data?.success) {
+          let technicalMsg = data?.error || error?.message
+          if (error && error.context) {
+            try {
+              const errBody = await error.context.json()
+              if (errBody?.error) technicalMsg = errBody.error
+              if (errBody?.attempts && import.meta.env.DEV) {
+                console.warn('[VoiceReview] Server model attempts diagnostics:', errBody.attempts)
+              }
+            } catch {
+              // ignore parse errors
+            }
+          }
+          if (import.meta.env.DEV) {
+            console.error('[VoiceReview] Edge function error detail:', technicalMsg, error)
+          }
+          throw new Error(technicalMsg || 'Failed to submit review')
         }
-        throw new Error(technicalMsg || 'Failed to submit review')
-      }
 
-      if (isDemo) {
-        setAnalysisResult(data.analysis)
-      }
-      setSubmitted(true)
-    } catch (err) {
-      if (import.meta.env.DEV) {
-        console.error('[VoiceReview] Submission error:', err)
-      }
-      let userFriendlyMessage = "We couldn't process your voice note right now. Please tap 'Try again'."
-      const msg = (err?.message || '').toLowerCase()
+        if (isDemo) {
+          setAnalysisResult(data.analysis)
+        }
+        setSubmitted(true)
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.error('[VoiceReview] Submission error:', err)
+        }
+        let userFriendlyMessage = "We couldn't process your voice note right now. Please try again."
+        const msg = (err?.message || '').toLowerCase()
 
-      if (msg.includes('business not found')) {
-        userFriendlyMessage = 'This review link is invalid or no longer active.'
-      } else if (msg.includes('too many review submissions')) {
-        userFriendlyMessage = 'Too many submissions from this connection. Please try again later.'
-      } else if (msg.includes('failed to fetch') || msg.includes('network') || msg.includes('load failed')) {
-        userFriendlyMessage = 'Connection issue. Please check your internet and try again.'
-      }
+        if (msg.includes('business not found')) {
+          userFriendlyMessage = 'This review link is invalid or no longer active.'
+        } else if (msg.includes('too many review submissions')) {
+          userFriendlyMessage = 'Too many submissions from this connection. Please try again later.'
+        } else if (msg.includes('failed to fetch') || msg.includes('network') || msg.includes('load failed')) {
+          userFriendlyMessage = 'Connection issue. Please check your internet and try again.'
+        }
 
-      setSubmitError(userFriendlyMessage)
-    } finally {
-      setIsSubmitting(false)
-    }
-  }, [isDemo, resolvedBusinessId])
+        setSubmitError(userFriendlyMessage)
+      } finally {
+        setIsSubmitting(false)
+      }
+    },
+    [isDemo, resolvedBusinessId]
+  )
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950">
-        <Loader2 className="h-6 w-6 text-zinc-400 animate-spin" />
-      </div>
-    )
+    return <ReviewPageSkeleton />
   }
 
   if (notFound) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-4">
-        <div className="flex flex-col items-center gap-3 text-center max-w-sm rounded-xl border border-zinc-800 bg-[#121215] p-8">
-          <AlertCircle className="h-10 w-10 text-zinc-500" />
-          <h1 className="text-base font-semibold text-white">Business not found</h1>
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            The review link you followed doesn&apos;t match any registered business. Please verify the URL.
+      <main className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 pb-safe">
+        <Card variant="default" padding="lg" className="w-full max-w-sm text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-card border border-line bg-surface-elevated text-ink-muted">
+            <AlertCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 text-heading-sm font-semibold text-ink-primary">Review link not found</h1>
+          <p className="mt-2 text-body text-ink-secondary">
+            This link doesn&apos;t match an active business. Check the URL or ask the business for a fresh link.
           </p>
-          <Link
-            to="/"
-            className="mt-3 inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white underline underline-offset-4"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            Back to Home
-          </Link>
-        </div>
-      </div>
+          <div className="mt-6">
+            <Link to="/" className={buttonStyles({ variant: 'secondary', size: 'lg', fullWidth: true })}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to JustSay
+            </Link>
+          </div>
+        </Card>
+      </main>
     )
   }
 
@@ -168,212 +183,235 @@ export default function ReviewPage({ isDemo = false }) {
       const scorePercent = Math.round((analysisResult.sentiment_score ?? 0) * 100)
 
       return (
-        <div className="min-h-screen bg-zinc-950 px-4 py-10 text-zinc-100 sm:py-16">
+        <div className="min-h-screen bg-surface px-4 py-10 text-ink-primary pb-safe sm:py-16">
           <main className="mx-auto flex w-full max-w-lg flex-col gap-6">
             <div className="text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10">
-                <CheckCircle className="h-6 w-6 text-emerald-400" />
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-accent/25 bg-accent/10 text-accent">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </div>
-              <p className="mt-5 text-xs font-medium uppercase tracking-[0.2em] text-emerald-400">Your JustSay result</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">Here&apos;s what JustSay understood</h1>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">Your voice was turned into structured customer insight in seconds.</p>
+              <p className="mt-5 text-caption font-medium uppercase tracking-widest text-accent">
+                Demo result
+              </p>
+              <h1 className="mt-2 text-heading-md font-semibold text-ink-primary">
+                Here&apos;s what JustSay captured
+              </h1>
+              <p className="mt-2 text-body text-ink-secondary">
+                Your 15-second voice review was transcribed and structured automatically.
+              </p>
             </div>
 
-            <section className="rounded-2xl border border-zinc-800/90 bg-[#121215] p-5 shadow-xl sm:p-6">
+            <Card variant="default" padding="lg">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <SentimentBadge sentiment={analysisResult.sentiment} />
                 <div className="flex items-center gap-1" aria-label={`${analysisResult.star_rating} out of 5 stars`}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
-                      className={`h-4 w-4 ${star <= analysisResult.star_rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-700'}`}
+                      aria-hidden="true"
+                      className={`h-4 w-4 ${
+                        star <= analysisResult.star_rating ? 'fill-amber-400 text-amber-400' : 'text-line-strong'
+                      }`}
                     />
                   ))}
-                  <span className="ml-1 text-xs text-zinc-500">{analysisResult.star_rating}/5</span>
+                  <span className="ml-1.5 font-mono text-caption text-ink-secondary">
+                    {analysisResult.star_rating}/5
+                  </span>
                 </div>
               </div>
 
-              <blockquote className="mt-5 border-l-2 border-emerald-400/50 pl-4 text-sm leading-7 text-zinc-200">
+              <blockquote className="mt-5 border-l-2 border-accent/60 pl-4 text-body-lg leading-relaxed text-ink-primary">
                 &ldquo;{analysisResult.transcript}&rdquo;
               </blockquote>
 
-              <div className="mt-5 grid grid-cols-2 gap-3 border-t border-zinc-800/80 pt-5">
+              <div className="mt-6 grid gap-4 border-t border-line-subtle pt-5 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs text-zinc-500">Sentiment match</p>
-                  <p className="mt-1 text-lg font-semibold text-white">{scorePercent}%</p>
+                  <p className="text-caption text-ink-muted">Sentiment score</p>
+                  <p className="mt-1 font-mono text-heading-sm font-semibold tabular-nums text-ink-primary">
+                    {scorePercent} / 100
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs text-zinc-500">Key themes</p>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    {analysisResult.keywords?.length > 0
-                      ? analysisResult.keywords.map((keyword) => (
-                        <span key={keyword} className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-300">
-                          {keyword}
+                  <p className="text-caption text-ink-muted">Keywords</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {analysisResult.keywords?.length > 0 ? (
+                      analysisResult.keywords.map((keyword) => (
+                        <span
+                          key={keyword}
+                          className="rounded-md border border-line bg-surface-elevated px-2.5 py-0.5 text-caption text-ink-secondary"
+                        >
+                          #{keyword}
                         </span>
                       ))
-                      : <span className="text-sm text-zinc-400">None detected</span>}
+                    ) : (
+                      <span className="text-body text-ink-secondary">None detected</span>
+                    )}
                   </div>
                 </div>
               </div>
-            </section>
+            </Card>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <button
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Link
+                to="/login"
+                className={buttonStyles({ variant: 'primary', size: 'lg', className: 'flex-1' })}
+              >
+                Create your review link
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={() => {
                   setAnalysisResult(null)
                   setSubmitted(false)
                 }}
-                className="btn-secondary px-5 py-3"
               >
-                Try another review
-              </button>
-              <Link to="/login" className="btn-primary px-5 py-3">
-                Create your review link
-              </Link>
+                Record another
+              </Button>
             </div>
 
-            <Link to="/" className="mx-auto inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300">
-              <ArrowLeft className="h-3 w-3" />
-              Back to JustSay
-            </Link>
+            <div className="text-center">
+              <Link
+                to="/"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3 text-body text-ink-secondary transition-colors hover:text-ink-primary"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to JustSay
+              </Link>
+            </div>
           </main>
         </div>
       )
     }
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-4">
-        <div className="flex flex-col items-center gap-5 text-center animate-fade-in max-w-sm rounded-xl border border-zinc-800 bg-[#121215] p-8 shadow-xl">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/20">
-            <CheckCircle className="h-6 w-6 text-emerald-400" />
+      <main className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 pb-safe">
+        <Card variant="default" padding="lg" className="w-full max-w-sm text-center animate-fade-in">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-accent/25 bg-accent/10 text-accent">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
-          <div>
-            <h1 className="text-xl font-semibold text-white">Thank you!</h1>
-            <p className="mt-1.5 text-xs text-zinc-400 leading-relaxed">
-              {isDemo
-                ? 'You just experienced how a customer leaves feedback with JustSay.'
-                : <>Your feedback was recorded for <span className="font-medium text-zinc-200">{businessName}</span>.</>}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 pt-2">
-            <button
-              onClick={() => setSubmitted(false)}
-              className="text-xs text-zinc-400 hover:text-zinc-200 underline"
-            >
-              Record another
-            </button>
-            {isDemo && (
+          <h1 className="mt-4 text-heading-sm font-semibold text-ink-primary">Thank you!</h1>
+          <p className="mt-2 text-body text-ink-secondary">
+            {isDemo ? (
+              'You just experienced how a customer leaves feedback with JustSay.'
+            ) : (
               <>
-                <span className="text-zinc-600">&bull;</span>
-                <Link
-                  to="/login"
-                  className="text-xs text-zinc-300 hover:text-white underline"
-                >
-                  Create your review link
-                </Link>
+                Your feedback was shared with{' '}
+                <span className="font-medium text-ink-primary">{businessName}</span>.
               </>
+            )}
+          </p>
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            {isDemo && (
+              <Link to="/login" className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}>
+                Create your review link
+              </Link>
             )}
             {isPreview && (
-              <>
-                <span className="text-zinc-600">&bull;</span>
-                <Link
-                  to="/dashboard"
-                  className="text-xs text-zinc-300 hover:text-white underline"
-                >
-                  Return to Dashboard
-                </Link>
-              </>
+              <Link to="/dashboard" className={buttonStyles({ variant: 'primary', size: 'lg', fullWidth: true })}>
+                Return to dashboard
+              </Link>
             )}
+            <Button variant="secondary" size="lg" fullWidth onClick={() => setSubmitted(false)}>
+              Record another
+            </Button>
           </div>
-        </div>
-      </div>
+        </Card>
+      </main>
     )
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
-      {/* Admin Preview Mode Header */}
+    <div className="flex min-h-screen flex-col bg-surface text-ink-primary">
       {isPreview && (
-        <aside className="w-full bg-zinc-900/90 border-b border-zinc-800 px-4 py-2.5 text-xs text-zinc-300 sticky top-0 z-50 backdrop-blur-sm">
-          <div className="mx-auto max-w-2xl flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Eye className="h-3.5 w-3.5 text-amber-400" />
-              <span className="font-medium text-zinc-200">Admin Preview Mode</span>
-              <span className="hidden sm:inline text-zinc-500">— Test how customers experience your review link</span>
+        <aside className="sticky top-0 z-40 border-b border-line-subtle bg-surface-subtle/90 px-4 py-2.5 backdrop-blur-md">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-body text-ink-secondary">
+              <Eye className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <span className="font-medium text-ink-primary">Preview mode</span>
+              <span className="hidden sm:inline">· Test how customers leave a review</span>
             </div>
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-white hover:text-zinc-200 px-2.5 py-1 rounded-md bg-zinc-800 border border-zinc-700 transition-colors"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Back to Dashboard
+            <Link to="/dashboard" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Dashboard
             </Link>
           </div>
         </aside>
       )}
 
-      {/* Main Review Container */}
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
-        <div className="flex w-full max-w-md flex-col items-center gap-7 text-center">
-          {/* Header */}
-          <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 px-3 py-1 text-xs text-zinc-400">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              <span>{isDemo ? 'JustSay Demo' : 'Verified Business'}</span>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-              {isDemo ? 'Try a voice review with JustSay' : <>Leave a voice review for <span className="text-zinc-100 underline decoration-zinc-700 underline-offset-4">{businessName}</span></>}
-            </h1>
-            <p className="text-xs text-zinc-400">
-              {isDemo
-                ? 'Record a quick message to see how JustSay turns voice feedback into useful insight.'
-                : 'Tap the microphone and speak for up to 15 seconds.'}
-            </p>
-          </div>
-
-          {/* Voice Recorder Card */}
-          <div className="w-full rounded-2xl border border-zinc-800/90 bg-[#121215] p-6 sm:p-8 shadow-xl">
-            <VoiceRecorder onSubmit={handleSubmit} isSubmitting={isSubmitting} />
-
-            {/* Quick 3-Step Micro Guide */}
-            {!isSubmitting && (
-              <div className="mt-6 pt-5 border-t border-zinc-850 flex items-center justify-around text-[11px] text-zinc-500">
-                <span className="flex items-center gap-1">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-mono text-zinc-300">1</span>
-                  Tap mic
-                </span>
-                <span className="text-zinc-700">&bull;</span>
-                <span className="flex items-center gap-1">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-mono text-zinc-300">2</span>
-                  Speak (up to 15s)
-                </span>
-                <span className="text-zinc-700">&bull;</span>
-                <span className="flex items-center gap-1">
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-800 text-[10px] font-mono text-zinc-300">3</span>
-                  Submit
-                </span>
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:py-12">
+        <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
+          {/* Header with neutral label & prominent business name */}
+          <header className="space-y-3">
+            {!isDemo && businessLogoUrl && (
+              <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-card border border-line bg-surface-card">
+                <img
+                  src={businessLogoUrl}
+                  alt={`${businessName} logo`}
+                  className="h-full w-full object-cover"
+                />
               </div>
             )}
-          </div>
+            <Badge variant="default">
+              <Mic className="h-3 w-3 text-accent" aria-hidden="true" />
+              {isDemo ? 'Interactive demo' : `${reviewLengthSeconds}-second voice review`}
+            </Badge>
+            <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary sm:text-heading-lg">
+              {isDemo ? 'Try a voice review' : businessName}
+            </h1>
+            <p className="text-body text-ink-secondary">
+              {isDemo
+                ? 'Record up to 15 seconds to see the transcript, sentiment, and keywords.'
+                : customPrompt || `Share quick voice feedback for ${businessName} in up to ${reviewLengthSeconds} seconds.`}
+            </p>
+          </header>
 
-          {/* Submit error */}
+          {/* Hero Recorder Card */}
+          <Card variant="default" padding="lg" className="w-full">
+            <VoiceRecorder
+              onSubmit={handleSubmit}
+              isSubmitting={isSubmitting}
+              maxSeconds={isDemo ? 15 : reviewLengthSeconds}
+            />
+
+            {!isSubmitting && (
+              <div className="mt-6 flex items-center justify-center gap-2 border-t border-line-subtle pt-4 text-caption text-ink-muted">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Transcribed automatically; audio recording is not kept.</span>
+              </div>
+            )}
+          </Card>
+
+          {/* Submission Error */}
           {submitError && (
-            <div className="w-full rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-center animate-fade-in">
-              <p className="text-xs text-rose-300">{submitError}</p>
-              <button
+            <div
+              role="alert"
+              className="w-full rounded-card border border-sentiment-negative/30 bg-sentiment-negative/10 p-4 text-center animate-fade-in"
+            >
+              <p className="text-body text-rose-200">{submitError}</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-3"
                 onClick={() => setSubmitError(null)}
-                className="mt-1.5 text-xs font-medium text-rose-400 underline hover:text-rose-300"
-                aria-label="Dismiss error and try again"
               >
-                Try again
-              </button>
+                Dismiss
+              </Button>
             </div>
           )}
 
-          {/* Clean Footer Navigation */}
-          <div className="flex items-center justify-center w-full pt-4 border-t border-zinc-900 text-xs text-zinc-600">
-            <span>Powered by <span className="text-zinc-500 font-medium">JustSay</span></span>
-          </div>
+          {/* Subtle Footer */}
+          <footer className="flex w-full items-center justify-center pb-safe pt-2">
+            <Link
+              to="/"
+              aria-label="JustSay home"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-control px-3 text-caption text-ink-muted transition-colors hover:text-ink-primary"
+            >
+              <span>Powered by</span>
+              <BrandLogo size="sm" />
+            </Link>
+          </footer>
         </div>
       </main>
     </div>
