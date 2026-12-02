@@ -12,7 +12,6 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Star,
   Users,
 } from 'lucide-react'
 import {
@@ -296,7 +295,7 @@ export default function AdminDashboardPage() {
               Platform Vitals
             </h1>
             <p className="mt-1 text-body text-ink-secondary">
-              Businesses, review volume, ratings, and system activity at a glance.
+              Businesses, review volume, growth, and system activity at a glance.
             </p>
           </div>
 
@@ -355,150 +354,74 @@ export default function AdminDashboardPage() {
                 title="Total Reviews"
                 value={kpis.totalReviews.toLocaleString()}
                 badge={`${kpis.periodReviews} in range`}
-                subtitle="Verified voice reviews collected"
+                subtitle="Voice reviews collected"
                 icon={<MessageSquare className="h-4 w-4" />}
               />
               <StatCard
-                title="Average Rating"
-                value={
-                  kpis.periodReviews > 0 ? `${kpis.averageStarRating.toFixed(2)} ★` : '—'
-                }
-                subtitle={
-                  kpis.periodReviews > 0
-                    ? `Across ${kpis.periodReviews.toLocaleString()} reviews in range`
-                    : 'No reviews in selected range'
-                }
-                icon={<Star className="h-4 w-4" />}
+                title="Demo Reviews"
+                value={kpis.demoReviewsTotal.toLocaleString()}
+                badge={`${kpis.demoReviewsPeriod} in range`}
+                subtitle={`Rate-limit buckets (24h): ${kpis.rateLimitBuckets24h.toLocaleString()}`}
+                icon={<Activity className="h-4 w-4" />}
               />
             </section>
 
-            {/* System & Demo Pulse Strip */}
-            <Card variant="default" padding="sm" className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-6 text-caption text-ink-secondary">
-                <span className="flex items-center gap-1.5 font-medium text-ink-primary">
-                  <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
-                  System Pulse
-                </span>
-                <span>
-                  Demo reviews:{' '}
-                  <strong className="font-mono text-ink-primary">
-                    {kpis.demoReviewsTotal.toLocaleString()}
-                  </strong>{' '}
-                  total ({kpis.demoReviewsPeriod} in range)
-                </span>
-                <span>
-                  Rate-limit buckets (24h):{' '}
-                  <strong className="font-mono text-ink-primary">
-                    {kpis.rateLimitBuckets24h.toLocaleString()}
-                  </strong>
-                </span>
+            {/* Daily Activity Chart */}
+            <Card variant="default" padding="md">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-body font-semibold text-ink-primary">
+                    Daily Reviews & Business Signups
+                  </h2>
+                  <p className="mt-0.5 text-caption text-ink-muted">
+                    Platform growth and review submission activity over time
+                  </p>
+                </div>
+                <Badge variant="default">
+                  {dateRange === 'all' ? 'Last 90d' : dateRange}
+                </Badge>
+              </div>
+
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={analytics?.daily_series || []} barCategoryGap="20%">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1f1f24" vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      axisLine={false}
+                      tickLine={false}
+                      minTickGap={20}
+                      tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      axisLine={false}
+                      tickLine={false}
+                      width={32}
+                      tick={{ fill: '#a1a1aa', fontSize: 12 }}
+                    />
+                    <RechartsTooltip
+                      content={<AdminChartTooltip />}
+                      cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
+                    />
+                    <Bar
+                      dataKey="reviews"
+                      name="Reviews"
+                      fill="#10b981"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
+                    />
+                    <Bar
+                      dataKey="signups"
+                      name="Signups"
+                      fill="#38bdf8"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </Card>
-
-            {/* Charts Grid */}
-            <section className="grid gap-6 lg:grid-cols-3">
-              {/* Daily Activity Chart */}
-              <Card variant="default" padding="md" className="lg:col-span-2">
-                <div className="mb-4 flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-body font-semibold text-ink-primary">
-                      Daily Reviews & Business Signups
-                    </h2>
-                    <p className="mt-0.5 text-caption text-ink-muted">
-                      Platform growth and review submission activity over time
-                    </p>
-                  </div>
-                  <Badge variant="default">
-                    {dateRange === 'all' ? 'Last 90d' : dateRange}
-                  </Badge>
-                </div>
-
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics?.daily_series || []} barCategoryGap="20%">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1f1f24" vertical={false} />
-                      <XAxis
-                        dataKey="label"
-                        axisLine={false}
-                        tickLine={false}
-                        minTickGap={20}
-                        tick={{ fill: '#a1a1aa', fontSize: 12 }}
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        axisLine={false}
-                        tickLine={false}
-                        width={32}
-                        tick={{ fill: '#a1a1aa', fontSize: 12 }}
-                      />
-                      <RechartsTooltip
-                        content={<AdminChartTooltip />}
-                        cursor={{ fill: 'rgba(255, 255, 255, 0.04)' }}
-                      />
-                      <Bar
-                        dataKey="reviews"
-                        name="Reviews"
-                        fill="#10b981"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={24}
-                      />
-                      <Bar
-                        dataKey="signups"
-                        name="Signups"
-                        fill="#38bdf8"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={24}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </Card>
-
-              {/* Star Rating Distribution */}
-              <Card variant="default" padding="md" className="flex flex-col justify-between">
-                <div className="mb-4 flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-body font-semibold text-ink-primary">
-                      Rating Distribution
-                    </h2>
-                    <p className="mt-0.5 text-caption text-ink-muted">
-                      Star breakdown in selected range
-                    </p>
-                  </div>
-                  <Star className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                </div>
-
-                <div className="flex flex-1 flex-col justify-center space-y-3.5 py-2">
-                  {(analytics?.rating_distribution || [])
-                    .slice()
-                    .reverse()
-                    .map((item) => {
-                      const pct =
-                        kpis.periodReviews > 0
-                          ? Math.round((Number(item.count) / kpis.periodReviews) * 100)
-                          : 0
-                      return (
-                        <div key={item.rating} className="space-y-1">
-                          <div className="flex items-center justify-between text-caption">
-                            <span className="font-mono font-medium text-ink-primary">
-                              {item.rating} ★
-                            </span>
-                            <span className="font-mono text-ink-secondary">
-                              {item.count} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
-                            <div
-                              className="h-full rounded-full bg-accent transition-all duration-slow"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      )
-                    })}
-                </div>
-              </Card>
-            </section>
 
             {/* Businesses Overview Table (Read-only, No Drill-down) */}
             <Card variant="default" padding="md">
@@ -572,15 +495,6 @@ export default function AdminDashboardPage() {
                         <th className="py-2.5 pr-4 text-right">
                           <button
                             type="button"
-                            onClick={() => handleSort('average_star_rating')}
-                            className="inline-flex items-center gap-1 hover:text-ink-primary cursor-pointer"
-                          >
-                            Avg Rating <ArrowUpDown className="h-3 w-3" />
-                          </button>
-                        </th>
-                        <th className="py-2.5 pr-4 text-right">
-                          <button
-                            type="button"
                             onClick={() => handleSort('last_review_at')}
                             className="inline-flex items-center gap-1 hover:text-ink-primary cursor-pointer"
                           >
@@ -624,11 +538,6 @@ export default function AdminDashboardPage() {
                           </td>
                           <td className="py-3 pr-4 text-right font-mono tabular-nums text-ink-primary">
                             {Number(biz.total_reviews ?? 0).toLocaleString()}
-                          </td>
-                          <td className="py-3 pr-4 text-right font-mono tabular-nums text-ink-primary">
-                            {Number(biz.total_reviews) > 0
-                              ? `${Number(biz.average_star_rating).toFixed(2)} ★`
-                              : '—'}
                           </td>
                           <td className="py-3 pr-4 text-right text-caption text-ink-muted">
                             {formatDate(biz.last_review_at)}
