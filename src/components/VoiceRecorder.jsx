@@ -476,7 +476,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting, maxSeconds = DEF
           </div>
 
           <div className="flex items-center gap-2 text-caption font-medium text-accent">
-            <span className="h-2 w-2 rounded-full bg-accent animate-pulse-live" aria-hidden="true" />
+            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
             <span>Listening</span>
           </div>
         </div>

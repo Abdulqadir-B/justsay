@@ -841,7 +841,7 @@ export default function DashboardPage() {
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-body font-semibold text-ink-primary">Recent reviews</h2>
-                  <Badge variant="accent" dot dotPulse>
+                  <Badge variant="accent" dot>
                     Live
                   </Badge>
                 </div>

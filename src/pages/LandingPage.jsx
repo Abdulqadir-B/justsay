@@ -168,7 +168,7 @@ function DashboardPreview() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-surface-subtle px-4 py-3">
         <div className="flex items-center gap-2.5">
           <span className="text-body font-medium text-ink-primary">Cedar Street Coffee</span>
-          <Badge variant="accent" dot dotPulse>
+          <Badge variant="accent" dot>
             Live
           </Badge>
         </div>

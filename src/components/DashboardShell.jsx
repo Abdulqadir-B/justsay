@@ -40,7 +40,7 @@ export default function DashboardShell({
               <p className="truncate text-body font-semibold text-ink-primary" title={business.name}>
                 {business.name}
               </p>
-              <Badge variant="accent" dot dotPulse className="shrink-0">
+              <Badge variant="accent" dot className="shrink-0">
                 Live
               </Badge>
             </div>
@@ -113,7 +113,7 @@ export default function DashboardShell({
               <span className="truncate text-body font-semibold text-ink-primary">
                 {business.name}
               </span>
-              <Badge variant="accent" dot dotPulse className="shrink-0">
+              <Badge variant="accent" dot className="shrink-0">
                 Live
               </Badge>
             </div>
