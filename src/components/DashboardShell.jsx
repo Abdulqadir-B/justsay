@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, MessageSquare, QrCode, Settings } from 'lucide-react'
+import { LayoutDashboard, LogOut, MessageSquare, QrCode, Settings, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo.jsx'
 import { Button } from './ui/index.js'
@@ -19,6 +19,7 @@ export default function DashboardShell({
   activeTab,
   onTabChange,
   reviewCount = 0,
+  isAdmin = false,
   onLogout,
   children,
 }) {
@@ -77,6 +78,24 @@ export default function DashboardShell({
               </button>
             )
           })}
+
+          {isAdmin && (
+            <div className="pt-3">
+              <div className="mb-2 border-t border-line-subtle" />
+              <Link
+                to="/admin"
+                className="flex min-h-[44px] w-full items-center justify-between rounded-control border border-accent/30 bg-accent/10 px-3 py-2 text-body font-medium text-accent transition-colors duration-fast ease-smooth hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+                  <span>Admin</span>
+                </span>
+                <span className="rounded-full border border-accent/30 bg-surface px-2 py-0.5 text-caption font-medium text-accent">
+                  Vitals
+                </span>
+              </Link>
+            </div>
+          )}
         </nav>
 
         {/* Account Footer */}
@@ -114,16 +133,27 @@ export default function DashboardShell({
           )}
         </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onLogout}
-          aria-label="Sign out"
-          className="shrink-0"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Sign out</span>
-        </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-accent/30 bg-accent/10 px-2.5 py-1 text-caption font-medium text-accent hover:bg-accent/15"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Admin</span>
+            </Link>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onLogout}
+            aria-label="Sign out"
+            className="shrink-0"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Sign out</span>
+          </Button>
+        </div>
       </header>
 
       {/* Main Content */}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { createClient } from '../lib/supabase.js'
 import {
   generateQrPngDataUrl,
@@ -160,6 +160,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [noBusinessFound, setNoBusinessFound] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [userEmail, setUserEmail] = useState('')
   const [copied, setCopied] = useState(false)
   const [activeTab, setActiveTab] = useState('overview') // 'overview' | 'reviews' | 'share' | 'settings'
@@ -250,11 +251,16 @@ export default function DashboardPage() {
       }
       setUserEmail(user.email ?? '')
 
-      const { data: bizData, error: bizError } = await supabase
-        .from('businesses')
-        .select('*')
-        .eq('owner_email', user.email)
-        .maybeSingle()
+      const [{ data: bizData, error: bizError }, { data: adminFlag }] = await Promise.all([
+        supabase
+          .from('businesses')
+          .select('*')
+          .eq('owner_email', user.email)
+          .maybeSingle(),
+        supabase.rpc('is_platform_admin'),
+      ])
+
+      setIsAdmin(adminFlag === true)
 
       if (bizError) {
         throw bizError
@@ -509,13 +515,25 @@ export default function DashboardPage() {
 
   if (noBusinessFound) {
     return (
-      <OnboardingCard
-        userEmail={userEmail}
-        onCreated={(b) => {
-          setBusiness(b)
-          setNoBusinessFound(false)
-        }}
-      />
+      <div className="min-h-screen bg-surface">
+        {isAdmin && (
+          <div className="border-b border-line-subtle bg-surface-subtle px-4 py-3 text-center">
+            <Link
+              to="/admin"
+              className="inline-flex items-center gap-2 rounded-control border border-accent/30 bg-accent/10 px-3 py-1.5 text-caption font-medium text-accent hover:bg-accent/15"
+            >
+              Open Admin Analytics Dashboard →
+            </Link>
+          </div>
+        )}
+        <OnboardingCard
+          userEmail={userEmail}
+          onCreated={(b) => {
+            setBusiness(b)
+            setNoBusinessFound(false)
+          }}
+        />
+      </div>
     )
   }
 
@@ -545,6 +563,7 @@ export default function DashboardPage() {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       reviewCount={totalReviewsCount || reviews.length}
+      isAdmin={isAdmin}
       onLogout={handleLogout}
     >
       {/* ─── TAB 1: OVERVIEW ─── */}
