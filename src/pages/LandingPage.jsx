@@ -286,9 +286,16 @@ export default function LandingPage() {
           </nav>
 
           <div className="hidden items-center gap-2 sm:flex">
-            <Link to={accountPath} className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
-              {accountLabel}
-            </Link>
+            {!isSignedIn && (
+              <Link to={accountPath} className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+                {accountLabel}
+              </Link>
+            )}
+            {isSignedIn && (
+              <Link to="/demo" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
+                Try demo
+              </Link>
+            )}
             <Link
               to={isSignedIn ? '/dashboard' : '/demo'}
               className={buttonStyles({ variant: 'primary', size: 'sm' })}
@@ -336,18 +343,18 @@ export default function LandingPage() {
               </a>
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line-subtle pt-3">
                 <Link
-                  to={accountPath}
+                  to={isSignedIn ? '/demo' : accountPath}
                   onClick={() => setMobileMenuOpen(false)}
                   className={buttonStyles({ variant: 'secondary', size: 'md' })}
                 >
-                  {accountLabel}
+                  {isSignedIn ? 'Try demo' : accountLabel}
                 </Link>
                 <Link
                   to={isSignedIn ? '/dashboard' : '/demo'}
                   onClick={() => setMobileMenuOpen(false)}
                   className={buttonStyles({ variant: 'primary', size: 'md' })}
                 >
-                  {isSignedIn ? 'Dashboard' : 'Try demo'}
+                  {isSignedIn ? 'Open dashboard' : 'Try demo'}
                 </Link>
               </div>
             </nav>
