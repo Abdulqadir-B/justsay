@@ -27,6 +27,10 @@ JustSay helps customer-focused businesses collect short voice reviews and unders
 - Recharts
 - lucide-react
 
+## Next.js migration preview
+
+The Next.js app is being developed alongside the existing Vite app. Use `npm run dev:next` to run the preview, `npm run build:next` to build it, and `npm run start:next` to serve the production build. The existing `dev`, `build`, and `preview` scripts continue to use Vite.
+
 ## Roadmap
 
 - Add business profile and review-link management
