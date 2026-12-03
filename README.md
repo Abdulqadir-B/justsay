@@ -31,6 +31,8 @@ JustSay helps customer-focused businesses collect short voice reviews and unders
 
 The Next.js app is being developed alongside the existing Vite app. Use `npm run dev:next` to run the preview, `npm run build:next` to build it, and `npm run start:next` to serve the production build. The existing `dev`, `build`, and `preview` scripts continue to use Vite.
 
+The Next.js `/demo` route uses the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` variables, with `VITE_SUPABASE_ANON_KEY` as a fallback.
+
 ## Roadmap
 
 - Add business profile and review-link management
