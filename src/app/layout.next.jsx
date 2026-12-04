@@ -1,4 +1,5 @@
 import '../index.css'
+import RouteAnalytics from './RouteAnalytics.client.jsx'
 
 export const metadata = {
   title: 'JustSay | Next.js Migration Preview',
@@ -16,7 +17,10 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <RouteAnalytics />
+      </body>
     </html>
   )
 }

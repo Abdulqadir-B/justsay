@@ -4,7 +4,6 @@ import { Analytics } from '@vercel/analytics/react'
 import LandingPage from './pages/LandingPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
-import GoogleAnalytics from './components/GoogleAnalytics.jsx'
 import PageSeo from './components/PageSeo.jsx'
 
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
@@ -122,7 +121,6 @@ function RouteAnalytics() {
 
   return (
     <>
-      {!isReviewPage && <GoogleAnalytics />}
       {!isReviewPage && <Analytics />}
     </>
   )
