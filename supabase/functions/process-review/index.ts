@@ -164,6 +164,7 @@ async function analyzeAudio(audioBase64, mimeType) {
 
 const ALLOWED_ORIGINS = new Set([
   'https://justsay-web.vercel.app',
+  'https://justsay-git-migration-nextjs-abdulqadirs-projects-690964da.vercel.app',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:3000',
