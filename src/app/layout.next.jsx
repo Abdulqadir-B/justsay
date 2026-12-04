@@ -2,8 +2,10 @@ import '../index.css'
 import RouteAnalytics from './RouteAnalytics.client.jsx'
 
 export const metadata = {
-  title: 'JustSay | Next.js Migration Preview',
-  description: 'A work-in-progress Next.js version of JustSay.',
+  metadataBase: new URL('https://justsay-web.vercel.app'),
+  title: 'JustSay | Voice Reviews for Better Customer Feedback',
+  description:
+    'Collect quick voice reviews and turn customer conversations into clear, actionable feedback with JustSay.',
 }
 
 export default function RootLayout({ children }) {

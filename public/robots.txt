@@ -3,4 +3,7 @@ Allow: /
 Disallow: /login
 Disallow: /dashboard
 Disallow: /review/
+Disallow: /admin
+Disallow: /auth/
+Disallow: /demo
 Sitemap: https://justsay-web.vercel.app/sitemap.xml
