@@ -31,7 +31,6 @@ import {
 import BrandLogo from './BrandLogo.jsx'
 import StatCard from './StatCard.jsx'
 import {
-  Badge,
   Button,
   Card,
   DashboardSkeleton,
@@ -255,10 +254,10 @@ export default function AdminDashboardContent({
             <Link to="/" aria-label="JustSay home" className="rounded-control">
               <BrandLogo size="sm" />
             </Link>
-            <Badge variant="accent" className="gap-1">
+            <span className="inline-flex items-center gap-1.5 text-caption font-medium text-accent">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Admin
-            </Badge>
+            </span>
             {userEmail && (
               <span className="hidden text-caption text-ink-muted md:inline">{userEmail}</span>
             )}
@@ -375,9 +374,11 @@ export default function AdminDashboardContent({
                     Platform growth and review submission activity over time
                   </p>
                 </div>
-                <Badge variant="default">
-                  {dateRange === 'all' ? 'Last 90d' : dateRange}
-                </Badge>
+                <span className="text-caption text-ink-muted">
+                  {dateRange === 'all'
+                    ? 'All time'
+                    : `Last ${dateRange.replace('d', '')} days`}
+                </span>
               </div>
 
               <div className="h-64">
@@ -518,20 +519,18 @@ export default function AdminDashboardContent({
                               <span className="truncate max-w-[200px]" title={biz.name}>
                                 {biz.name}
                               </span>
-                              {biz.is_demo && <Badge variant="warning">Demo</Badge>}
+                              {biz.is_demo && (
+                                <span className="text-caption text-ink-muted">Demo business</span>
+                              )}
                             </div>
                           </td>
                           <td className="py-3 pr-4 text-caption text-ink-secondary">
                             {biz.owner_email}
                           </td>
                           <td className="py-3 pr-4">
-                            <div className="flex items-center gap-1.5">
-                              <Badge variant={biz.has_logo ? 'accent' : 'default'}>
-                                Logo
-                              </Badge>
-                              <Badge variant={biz.has_custom_prompt ? 'accent' : 'default'}>
-                                Prompt
-                              </Badge>
+                            <div className="flex flex-col gap-1 text-caption text-ink-secondary">
+                              <span>{biz.has_logo ? 'Logo uploaded' : 'No logo'}</span>
+                              <span>{biz.has_custom_prompt ? 'Custom prompt' : 'Default prompt'}</span>
                             </div>
                           </td>
                           <td className="py-3 pr-4 text-right font-mono tabular-nums text-ink-primary">
@@ -558,7 +557,7 @@ export default function AdminDashboardContent({
         <Toast
           message={toast.message}
           variant={toast.variant}
-          onClose={() => setToast(null)}
+          onDismiss={() => setToast(null)}
         />
       )}
     </div>

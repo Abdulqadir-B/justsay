@@ -252,7 +252,11 @@ export default function BusinessSettingsForm({
 
   return (
     <div className="space-y-5">
-      <Toast message={savedMessage} onDismiss={() => setSavedMessage(null)} />
+      <Toast
+        message={savedMessage}
+        variant="success"
+        onDismiss={() => setSavedMessage(null)}
+      />
       <header className="border-b border-line-subtle pb-4">
         <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary">
           Settings

@@ -43,7 +43,6 @@ import ReviewCard from './ReviewCard.jsx'
 import OnboardingCard from './OnboardingCard.jsx'
 import BusinessSettingsForm from './BusinessSettingsForm.jsx'
 import {
-  Badge,
   Button,
   Card,
   DashboardSkeleton,
@@ -751,7 +750,6 @@ export default function DashboardPageContent({
                     Daily volume across the last 7 days
                   </p>
                 </div>
-                <Badge variant="default">7 days</Badge>
               </div>
 
               <div className="h-52">

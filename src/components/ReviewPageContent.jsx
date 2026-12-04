@@ -5,7 +5,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Eye, Lock, Mic, Star 
 import VoiceRecorder from '../components/VoiceRecorder.jsx'
 import SentimentBadge from '../components/SentimentBadge.jsx'
 import BrandLogo from '../components/BrandLogo.jsx'
-import { Badge, Button, Card, ReviewPageSkeleton, buttonStyles } from '../components/ui/index.js'
+import { Button, Card, ReviewPageSkeleton, buttonStyles } from '../components/ui/index.js'
 
 const DEMO_BUSINESS_ID = '00000000-0000-4000-8000-000000000001'
 
@@ -358,10 +358,10 @@ export default function ReviewPageContent({
                 />
               </div>
             )}
-            <Badge variant="default">
-              <Mic className="h-3 w-3 text-accent" aria-hidden="true" />
+            <p className="inline-flex items-center gap-2 text-caption font-medium text-ink-muted">
+              <Mic className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               {isDemo ? 'Interactive demo' : `${reviewLengthSeconds}-second voice review`}
-            </Badge>
+            </p>
             <h1 className="text-heading-md font-semibold tracking-tight text-ink-primary sm:text-heading-lg">
               {isDemo ? 'Try a voice review' : businessName}
             </h1>

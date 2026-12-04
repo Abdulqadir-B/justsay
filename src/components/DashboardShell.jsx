@@ -73,7 +73,7 @@ export default function DashboardShell({
                   <span>{label}</span>
                 </span>
                 {id === 'reviews' && reviewCount > 0 && (
-                  <span className="rounded-full border border-line bg-surface px-2 py-0.5 font-mono text-caption text-ink-secondary">
+                  <span className="min-w-[1.5rem] text-right font-mono text-caption tabular-nums text-ink-muted">
                     {reviewCount}
                   </span>
                 )}
@@ -92,9 +92,7 @@ export default function DashboardShell({
                   <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
                   <span>Admin</span>
                 </span>
-                <span className="rounded-full border border-accent/30 bg-surface px-2 py-0.5 text-caption font-medium text-accent">
-                  Vitals
-                </span>
+                <span className="text-caption text-ink-muted">Vitals</span>
               </Link>
             </div>
           )}

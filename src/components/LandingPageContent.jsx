@@ -20,8 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import BrandLogo from '../components/BrandLogo.jsx'
-import SentimentBadge from '../components/SentimentBadge.jsx'
-import { Badge, Button, Card, buttonStyles } from '../components/ui/index.js'
+import { Button, Card, buttonStyles } from '../components/ui/index.js'
 
 const steps = [
   {
@@ -142,102 +141,6 @@ const faqs = [
   },
 ]
 
-const sampleReviews = [
-  {
-    id: 'sample-1',
-    sentiment: 'positive',
-    rating: 5,
-    time: '4m ago',
-    transcript: 'Quick morning pickup and the barista remembered my oat flat white order. Line moved fast too.',
-    keywords: ['oat flat white', 'fast service', 'barista'],
-  },
-  {
-    id: 'sample-2',
-    sentiment: 'neutral',
-    rating: 3,
-    time: '28m ago',
-    transcript: 'Pastry selection was great as always, though seating near the window was pretty tight around noon.',
-    keywords: ['pastries', 'seating', 'lunch rush'],
-  },
-]
-
-function DashboardPreview() {
-  return (
-    <Card variant="default" padding="none" className="overflow-hidden border-line-strong/80 shadow-elevated">
-      {/* Window Chrome & Sample Indicator */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-surface-subtle px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="text-body font-medium text-ink-primary">Cedar Street Coffee</span>
-        </div>
-        <Badge variant="default">Example preview · Sample data</Badge>
-      </div>
-
-      {/* Preview Content */}
-      <div className="space-y-4 p-4 sm:p-5">
-        {/* Sample KPI Row */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-control border border-line-subtle bg-surface-elevated/70 p-3">
-            <p className="text-caption text-ink-muted">Reviews</p>
-            <p className="mt-1 text-heading-sm font-semibold tabular-nums text-ink-primary">48</p>
-          </div>
-          <div className="rounded-control border border-line-subtle bg-surface-elevated/70 p-3">
-            <p className="text-caption text-ink-muted">Avg rating</p>
-            <p className="mt-1 flex items-center gap-1 text-heading-sm font-semibold tabular-nums text-ink-primary">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
-              4.6
-            </p>
-          </div>
-          <div className="rounded-control border border-line-subtle bg-surface-elevated/70 p-3">
-            <p className="text-caption text-ink-muted">Positive</p>
-            <p className="mt-1 text-heading-sm font-semibold tabular-nums text-accent">81%</p>
-          </div>
-        </div>
-
-        {/* Sample Feed Items */}
-        <div className="space-y-2.5">
-          {sampleReviews.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-control border border-line bg-surface p-3.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <SentimentBadge sentiment={item.sentiment} />
-                  <div className="flex items-center gap-0.5" aria-label={`${item.rating} out of 5 stars`}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star
-                        key={star}
-                        aria-hidden="true"
-                        className={`h-3.5 w-3.5 ${
-                          star <= item.rating ? 'fill-amber-400 text-amber-400' : 'text-line-strong'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <span className="text-caption text-ink-muted">{item.time}</span>
-              </div>
-              <p className="mt-2.5 text-body leading-relaxed text-ink-primary">
-                &ldquo;{item.transcript}&rdquo;
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {item.keywords.map((kw) => (
-                  <span
-                    key={kw}
-                    className="rounded-md border border-line bg-surface-elevated px-2 py-0.5 text-caption text-ink-secondary"
-                  >
-                    #{kw}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </Card>
-  )
-}
-
 export default function LandingPageContent({ isSignedIn, LinkComponent }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const Link = LinkComponent
@@ -353,54 +256,48 @@ export default function LandingPageContent({ isSignedIn, LinkComponent }) {
 
       <main>
         {/* Hero Section */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-            <div>
-              <p className="text-caption font-medium uppercase tracking-widest text-accent">
-                15-second voice reviews
-              </p>
-              <h1 className="mt-4 text-heading-lg font-semibold tracking-tight text-ink-primary sm:text-display">
-                Hear what customers actually think in 15 seconds.
-              </h1>
-              <p className="mt-5 max-w-xl text-body-lg text-ink-secondary">
-                Share a link or QR code. Customers record a quick 15-second voice review in their browser, and JustSay delivers transcripts, sentiment, star ratings, and keywords in a live dashboard.
-              </p>
+        <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pb-28 sm:pt-24 lg:px-8">
+          <div className="max-w-4xl">
+            <p className="text-caption font-medium uppercase tracking-widest text-accent">
+              15-second voice reviews
+            </p>
+            <h1 className="mt-4 text-heading-lg font-semibold tracking-tight text-ink-primary sm:text-display">
+              Hear what customers actually think in 15 seconds.
+            </h1>
+            <p className="mt-5 max-w-2xl text-body-lg text-ink-secondary">
+              Share a link or QR code. Customers record a quick 15-second voice review in their browser, and JustSay delivers transcripts, sentiment, star ratings, and keywords in a live dashboard.
+            </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Link
-                  to="/demo"
-                  className={buttonStyles({ variant: 'primary', size: 'lg' })}
-                >
-                  <Mic className="h-4 w-4" aria-hidden="true" />
-                  Try a voice review
-                </Link>
-                <Link
-                  to={isSignedIn ? '/dashboard' : '/login'}
-                  className={buttonStyles({ variant: 'secondary', size: 'lg' })}
-                >
-                  {isSignedIn ? 'Open dashboard' : 'Create your review link'}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-caption text-ink-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  Free to use
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  No app required for customers
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  Audio never stored
-                </span>
-              </div>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                to="/demo"
+                className={buttonStyles({ variant: 'primary', size: 'lg' })}
+              >
+                <Mic className="h-4 w-4" aria-hidden="true" />
+                Try a voice review
+              </Link>
+              <Link
+                to={isSignedIn ? '/dashboard' : '/login'}
+                className={buttonStyles({ variant: 'secondary', size: 'lg' })}
+              >
+                {isSignedIn ? 'Open dashboard' : 'Create your review link'}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
 
-            <div>
-              <DashboardPreview />
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-caption text-ink-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                Free to use
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                No app required for customers
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                Audio never stored
+              </span>
             </div>
           </div>
         </section>
@@ -579,7 +476,15 @@ export default function LandingPageContent({ isSignedIn, LinkComponent }) {
       <footer className="border-t border-line-subtle px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 text-body sm:flex-row sm:items-center sm:justify-between">
           <p className="text-ink-muted">
-            Built by <span className="font-medium text-ink-secondary">Abdul Qadir Bearingwala</span>
+            Built by{' '}
+            <a
+              href="https://abdulqadirworks.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-ink-secondary underline-offset-4 transition-colors duration-fast hover:text-accent hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Abdul Qadir Bearingwala
+            </a>
           </p>
           <div className="flex flex-wrap items-center gap-5">
             <a

@@ -1,20 +1,27 @@
-import { Badge } from './ui/Badge.jsx'
+import { Frown, Meh, Smile } from 'lucide-react'
 
-const sentimentVariant = {
-  positive: { label: 'Positive', variant: 'positive' },
-  neutral: { label: 'Neutral', variant: 'neutral' },
-  negative: { label: 'Negative', variant: 'negative' },
+const sentimentPresentation = {
+  positive: { label: 'Positive', icon: Smile, className: 'text-sentiment-positive' },
+  neutral: { label: 'Neutral', icon: Meh, className: 'text-ink-muted' },
+  negative: { label: 'Negative', icon: Frown, className: 'text-sentiment-negative' },
 }
 
-/**
- * Sentiment status badge using dedicated sentiment color tokens.
- */
 export default function SentimentBadge({ sentiment, className = '' }) {
-  const config = sentimentVariant[sentiment] ?? sentimentVariant.neutral
+  const config = sentimentPresentation[sentiment] ?? sentimentPresentation.neutral
+  const Icon = config.icon
 
   return (
-    <Badge variant={config.variant} dot className={className}>
+    <span
+      className={[
+        'inline-flex items-center gap-1.5 text-caption font-medium',
+        config.className,
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
       {config.label}
-    </Badge>
+    </span>
   )
 }

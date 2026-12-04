@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { Mic, Square, Play, Pause, RotateCcw, Send, Loader2, Volume2, AlertCircle } from 'lucide-react'
+import { AudioLines, Mic, Square, Play, Pause, RotateCcw, Send, Loader2, Volume2, AlertCircle } from 'lucide-react'
 import { Button } from './ui/index.js'
 
 const DEFAULT_MAX_SECONDS = 15
@@ -476,7 +476,7 @@ export default function VoiceRecorder({ onSubmit, isSubmitting, maxSeconds = DEF
           </div>
 
           <div className="flex items-center gap-2 text-caption font-medium text-accent">
-            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+            <AudioLines className="h-4 w-4" aria-hidden="true" />
             <span>Listening</span>
           </div>
         </div>

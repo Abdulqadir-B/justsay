@@ -61,18 +61,22 @@ export default function ReviewCard({ review, isNew = false, onKeywordClick }) {
       </p>
 
       {review.keywords && review.keywords.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line-subtle pt-3">
-          <span className="mr-1 text-caption text-ink-muted">Keywords:</span>
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-1.5 border-t border-line-subtle pt-3">
+          <span className="mr-1 text-caption text-ink-muted">Topics:</span>
           {review.keywords.map((keyword, index) => (
-            <button
-              key={`${keyword}-${index}`}
-              type="button"
-              onClick={() => onKeywordClick?.(keyword)}
-              aria-label={`Filter reviews by keyword ${keyword}`}
-              className="inline-flex min-h-[30px] cursor-pointer items-center rounded-md border border-line bg-surface-elevated px-2.5 py-0.5 text-caption text-ink-secondary transition-colors duration-fast hover:border-line-strong hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              #{keyword}
-            </button>
+            <span key={`${keyword}-${index}`} className="inline-flex items-baseline">
+              {index > 0 && (
+                <span className="mr-1 text-line-strong" aria-hidden="true">·</span>
+              )}
+              <button
+                type="button"
+                onClick={() => onKeywordClick?.(keyword)}
+                aria-label={`Filter reviews by keyword ${keyword}`}
+                className="min-h-[30px] cursor-pointer text-caption text-ink-secondary underline-offset-2 transition-colors duration-fast hover:text-ink-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {keyword}
+              </button>
+            </span>
           ))}
         </div>
       )}
