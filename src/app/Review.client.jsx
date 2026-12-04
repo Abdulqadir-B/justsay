@@ -3,13 +3,20 @@
 import { useMemo } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import Link from 'next/link'
-import ReviewPageContent from '../../components/ReviewPageContent.jsx'
+import ReviewPageContent from '../components/ReviewPageContent.jsx'
 
 function NextLinkAdapter({ to, ...props }) {
   return <Link href={to} prefetch={false} {...props} />
 }
 
-export default function DemoReview({ supabaseUrl, supabaseKey, isDev }) {
+export default function ReviewClient({
+  supabaseUrl,
+  supabaseKey,
+  isDev,
+  businessId,
+  isDemo = false,
+  isPreview = false,
+}) {
   const createSupabaseClient = useMemo(() => {
     let supabase
 
@@ -23,7 +30,9 @@ export default function DemoReview({ supabaseUrl, supabaseKey, isDev }) {
 
   return (
     <ReviewPageContent
-      isDemo
+      businessId={businessId}
+      isDemo={isDemo}
+      isPreview={isPreview}
       LinkComponent={NextLinkAdapter}
       createSupabaseClient={createSupabaseClient}
       isDev={isDev}

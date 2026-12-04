@@ -1,4 +1,4 @@
-import DemoReview from './DemoReview.client.jsx'
+import ReviewClient from '../Review.client.jsx'
 
 export const metadata = {
   title: 'Try a Voice Review | JustSay',
@@ -26,10 +26,11 @@ export default function DemoPage() {
   }
 
   return (
-    <DemoReview
+    <ReviewClient
       supabaseUrl={supabaseUrl}
       supabaseKey={supabaseKey}
       isDev={process.env.NODE_ENV !== 'production'}
+      isDemo
     />
   )
 }
