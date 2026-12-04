@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react'
-import { createClient } from '../lib/supabase.js'
 import { AlertCircle, Check, ImagePlus, Trash2 } from 'lucide-react'
 import { Button, Card, Input, SegmentedControl, Toast } from './ui/index.js'
 
@@ -66,7 +65,12 @@ function formatRetryMessage(actionLabel, seconds) {
 /**
  * Business profile and customer review collection settings form.
  */
-export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
+export default function BusinessSettingsForm({
+  business,
+  createSupabaseClient,
+  isDev = false,
+  onBusinessUpdated,
+}) {
   const [name, setName] = useState(business?.name || '')
   const [customPrompt, setCustomPrompt] = useState(business?.custom_prompt || '')
   const [reviewLength, setReviewLength] = useState(() => {
@@ -105,7 +109,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
 
     setUploadingLogo(true)
     try {
-      const supabase = createClient()
+      const supabase = createSupabaseClient()
 
       // Check server-side logo upload rate limit (gracefully skip if migration 010 not yet applied)
       const { data: rlData, error: rlError } = await supabase.rpc('consume_logo_upload_limit')
@@ -152,7 +156,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
       onBusinessUpdated?.(updated)
       setSavedMessage('Logo updated.')
     } catch (err) {
-      if (import.meta.env.DEV) {
+      if (isDev) {
         console.error('Logo upload error:', err)
       }
       setError(err?.message || 'Could not upload logo. Please try again.')
@@ -167,7 +171,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
     setSavedMessage(null)
     setUploadingLogo(true)
     try {
-      const supabase = createClient()
+      const supabase = createSupabaseClient()
       await supabase.storage
         .from('business-logos')
         .remove([`${business.id}/logo.webp`, `${business.id}/logo.png`, `${business.id}/logo.jpg`])
@@ -186,7 +190,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
       onBusinessUpdated?.(updated)
       setSavedMessage('Logo removed.')
     } catch (err) {
-      if (import.meta.env.DEV) {
+      if (isDev) {
         console.error('Remove logo error:', err)
       }
       setError(err?.message || 'Could not remove logo.')
@@ -220,7 +224,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
 
     setSaving(true)
     try {
-      const supabase = createClient()
+      const supabase = createSupabaseClient()
       const { data: updated, error: updateError } = await supabase
         .from('businesses')
         .update({
@@ -237,7 +241,7 @@ export default function BusinessSettingsForm({ business, onBusinessUpdated }) {
       onBusinessUpdated?.(updated)
       setSavedMessage('Settings saved.')
     } catch (err) {
-      if (import.meta.env.DEV) {
+      if (isDev) {
         console.error('Settings save error:', err)
       }
       setError(err?.message || 'Could not save settings. Please try again.')

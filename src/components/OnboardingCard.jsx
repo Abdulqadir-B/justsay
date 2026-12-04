@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { createClient } from '../lib/supabase.js'
 import BrandLogo from './BrandLogo.jsx'
 import { Button, Card, Input } from './ui/index.js'
 
 /**
  * First-time business setup card shown when a signed-in account has no business record yet.
  */
-export default function OnboardingCard({ userEmail, onCreated }) {
+export default function OnboardingCard({ userEmail, createSupabaseClient, onCreated }) {
   const [businessName, setBusinessName] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
@@ -21,7 +20,7 @@ export default function OnboardingCard({ userEmail, onCreated }) {
     setSaving(true)
     setErr(null)
     try {
-      const supabase = createClient()
+      const supabase = createSupabaseClient()
       const { data: rateLimitData, error: rateLimitError } = await supabase.rpc(
         'consume_business_creation_limit'
       )

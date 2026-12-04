@@ -1,5 +1,4 @@
 import { LayoutDashboard, LogOut, MessageSquare, QrCode, Settings, ShieldCheck } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo.jsx'
 import { Button } from './ui/index.js'
 
@@ -20,9 +19,12 @@ export default function DashboardShell({
   onTabChange,
   reviewCount = 0,
   isAdmin = false,
+  LinkComponent,
   onLogout,
   children,
 }) {
+  const Link = LinkComponent
+
   return (
     <div className="min-h-screen bg-surface text-ink-primary lg:flex">
       {/* Desktop Left Sidebar */}

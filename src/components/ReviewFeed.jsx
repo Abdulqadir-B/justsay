@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { createClient } from '../lib/supabase.js'
 import ReviewCard from './ReviewCard.jsx'
 import { EmptyState, Toast } from './ui/index.js'
 import { MessageSquare } from 'lucide-react'
@@ -9,6 +8,7 @@ import { MessageSquare } from 'lucide-react'
  */
 export default function ReviewFeed({
   businessId,
+  createSupabaseClient,
   initialReviews,
   onNewReview,
   onKeywordClick,
@@ -44,7 +44,7 @@ export default function ReviewFeed({
   }, [])
 
   useEffect(() => {
-    const supabase = createClient()
+    const supabase = createSupabaseClient()
 
     const channel = supabase
       .channel(`reviews-${businessId}`)
@@ -78,7 +78,7 @@ export default function ReviewFeed({
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [businessId, showToast, onNewReview])
+  }, [businessId, createSupabaseClient, showToast, onNewReview])
 
   return (
     <div className="relative">
