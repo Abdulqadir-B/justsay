@@ -1,4 +1,5 @@
 import LoginClient from '../Login.client.jsx'
+import { getSupabaseConfig } from '../../lib/supabase-config.js'
 
 export const metadata = {
   title: 'Sign In or Sign Up | JustSay',
@@ -10,16 +11,14 @@ export const metadata = {
 }
 
 export default function LoginPage() {
-  const supabaseUrl = process.env.VITE_SUPABASE_URL
-  const supabaseKey =
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig()
 
   if (!supabaseUrl || !supabaseKey) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-surface px-4 text-ink-primary">
         <p role="alert" className="max-w-lg text-center text-body text-ink-secondary">
-          Sign in needs Supabase configuration. Set VITE_SUPABASE_URL and
-          VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY) in the environment.
+          Sign in needs Supabase configuration. Set NEXT_PUBLIC_SUPABASE_URL and
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) in the environment.
         </p>
       </main>
     )

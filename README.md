@@ -17,9 +17,7 @@ JustSay helps customer-focused businesses collect short voice reviews and unders
 
 ## Tech stack
 
-- React 19
-- Vite
-- React Router
+- Next.js 16 with React 19
 - Tailwind CSS
 - Supabase Database, Auth, Realtime, and Edge Functions
 - Google Gemini for transcription and review analysis
@@ -27,11 +25,11 @@ JustSay helps customer-focused businesses collect short voice reviews and unders
 - Recharts
 - lucide-react
 
-## Next.js migration preview
+## Development
 
-The Next.js app is being developed alongside the existing Vite app. Use `npm run dev:next` to run the preview, `npm run build:next` to build it, and `npm run start:next` to serve the production build. The existing `dev`, `build`, and `preview` scripts continue to use Vite.
+Run `npm run dev` for local development, `npm run build` to create a production build, and `npm start` to serve the production build.
 
-The Next.js `/demo`, `/review/{businessId}`, `/login`, `/auth/callback`, `/dashboard`, and `/admin` routes use the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` variables, with `VITE_SUPABASE_ANON_KEY` as a fallback. Unknown paths use the branded 404 page. Vercel Analytics is included and filters out review pages. Auth sessions use cookies so the Next.js server can refresh and verify them; OAuth and confirmed-email sign-up codes are exchanged by the `/auth/callback` route handler. The dashboard verifies the signed-in user on the server before rendering. The admin route verifies both the signed-in user and platform-admin status on the server before rendering. Review pages are noindex and load public business details from Supabase in the browser. Add your Next.js origin to Supabase Auth's Redirect URLs for Google sign-in and email confirmation.
+The Next.js app uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, with `NEXT_PUBLIC_SUPABASE_ANON_KEY` as a fallback. Existing `VITE_SUPABASE_*` environment values are also accepted during the preview migration. Unknown paths use the branded 404 page. Vercel Analytics is included and filters out review pages. Auth sessions use cookies so the Next.js server can refresh and verify them; OAuth and confirmed-email sign-up codes are exchanged by the `/auth/callback` route handler. The dashboard verifies the signed-in user on the server before rendering. The admin route verifies both the signed-in user and platform-admin status on the server before rendering. Review pages are noindex and load public business details from Supabase in the browser. Add your Next.js origin to Supabase Auth's Redirect URLs for Google sign-in and email confirmation.
 
 ## Roadmap
 

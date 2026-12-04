@@ -6,6 +6,16 @@ export const metadata = {
   title: 'JustSay | Voice Reviews for Better Customer Feedback',
   description:
     'Collect quick voice reviews and turn customer conversations into clear, actionable feedback with JustSay.',
+  verification: {
+    google: 'CoXH7xFcKxn7nACydGvNgXO7oK3TbrNakGE25o_en70',
+  },
+  icons: {
+    icon: '/favicon.svg',
+  },
+}
+
+export const viewport = {
+  themeColor: '#09090b',
 }
 
 export default function RootLayout({ children }) {

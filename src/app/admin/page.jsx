@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '../../lib/supabase-server.js'
+import { getSupabaseConfig } from '../../lib/supabase-config.js'
 import AdminClient from './Admin.client.jsx'
 
 export const metadata = {
@@ -13,6 +14,7 @@ export const metadata = {
 }
 
 export default async function AdminPage() {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig()
   const cookieStore = await cookies()
   const supabase = createSupabaseServerClient({
     getAll() {
@@ -40,10 +42,8 @@ export default async function AdminPage() {
 
   return (
     <AdminClient
-      supabaseUrl={process.env.VITE_SUPABASE_URL}
-      supabaseKey={
-        process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY
-      }
+      supabaseUrl={supabaseUrl}
+      supabaseKey={supabaseKey}
       userEmail={user.email ?? ''}
       isPlatformAdmin={isPlatformAdmin === true}
     />
