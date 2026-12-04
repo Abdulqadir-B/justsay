@@ -183,11 +183,6 @@ export default function LandingPageContent({ isSignedIn, LinkComponent }) {
                 {accountLabel}
               </Link>
             )}
-            {isSignedIn && (
-              <Link to="/demo" className={buttonStyles({ variant: 'ghost', size: 'sm' })}>
-                Try demo
-              </Link>
-            )}
             <Link
               to={isSignedIn ? '/dashboard' : '/demo'}
               className={buttonStyles({ variant: 'primary', size: 'sm' })}
@@ -233,14 +228,20 @@ export default function LandingPageContent({ isSignedIn, LinkComponent }) {
               >
                 FAQ
               </a>
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line-subtle pt-3">
-                <Link
-                  to={isSignedIn ? '/demo' : accountPath}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={buttonStyles({ variant: 'secondary', size: 'md' })}
-                >
-                  {isSignedIn ? 'Try demo' : accountLabel}
-                </Link>
+              <div
+                className={`mt-3 grid gap-2 border-t border-line-subtle pt-3 ${
+                  isSignedIn ? 'grid-cols-1' : 'grid-cols-2'
+                }`}
+              >
+                {!isSignedIn && (
+                  <Link
+                    to={accountPath}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={buttonStyles({ variant: 'secondary', size: 'md' })}
+                  >
+                    {accountLabel}
+                  </Link>
+                )}
                 <Link
                   to={isSignedIn ? '/dashboard' : '/demo'}
                   onClick={() => setMobileMenuOpen(false)}
@@ -269,20 +270,32 @@ export default function LandingPageContent({ isSignedIn, LinkComponent }) {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link
-                to="/demo"
-                className={buttonStyles({ variant: 'primary', size: 'lg' })}
-              >
-                <Mic className="h-4 w-4" aria-hidden="true" />
-                Try a voice review
-              </Link>
-              <Link
-                to={isSignedIn ? '/dashboard' : '/login'}
-                className={buttonStyles({ variant: 'secondary', size: 'lg' })}
-              >
-                {isSignedIn ? 'Open dashboard' : 'Create your review link'}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+              {isSignedIn ? (
+                <Link
+                  to="/dashboard"
+                  className={buttonStyles({ variant: 'primary', size: 'lg' })}
+                >
+                  Open dashboard
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/demo"
+                    className={buttonStyles({ variant: 'primary', size: 'lg' })}
+                  >
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                    Try a voice review
+                  </Link>
+                  <Link
+                    to="/login"
+                    className={buttonStyles({ variant: 'secondary', size: 'lg' })}
+                  >
+                    Create your review link
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </>
+              )}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-caption text-ink-muted">
@@ -460,12 +473,20 @@ export default function LandingPageContent({ isSignedIn, LinkComponent }) {
                 </p>
               </div>
               <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                <Link to="/demo" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
-                  Try a voice review
-                </Link>
-                <Link to={accountPath} className={buttonStyles({ variant: 'secondary', size: 'lg' })}>
-                  {isSignedIn ? 'Open dashboard' : 'Create your review link'}
-                </Link>
+                {isSignedIn ? (
+                  <Link to="/dashboard" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
+                    Open dashboard
+                  </Link>
+                ) : (
+                  <>
+                    <Link to="/demo" className={buttonStyles({ variant: 'primary', size: 'lg' })}>
+                      Try a voice review
+                    </Link>
+                    <Link to="/login" className={buttonStyles({ variant: 'secondary', size: 'lg' })}>
+                      Create your review link
+                    </Link>
+                  </>
+                )}
               </div>
             </Card>
           </div>

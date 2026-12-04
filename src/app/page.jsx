@@ -1,3 +1,6 @@
+import { cookies } from 'next/headers'
+import { createSupabaseServerClient } from '../lib/supabase-server.js'
+import { getSupabaseConfig } from '../lib/supabase-config.js'
 import NextLandingPage from './LandingPage.client.jsx'
 
 const structuredData = {
@@ -105,7 +108,28 @@ export const metadata = {
   },
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig()
+  let isSignedIn = false
+
+  if (supabaseUrl && supabaseKey) {
+    const cookieStore = await cookies()
+    const supabase = createSupabaseServerClient({
+      getAll() {
+        return cookieStore.getAll()
+      },
+    })
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser()
+
+    if (error && error.name !== 'AuthSessionMissingError') {
+      throw error
+    }
+    isSignedIn = Boolean(user)
+  }
+
   return (
     <>
       <script
@@ -114,7 +138,7 @@ export default function HomePage() {
           __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
         }}
       />
-      <NextLandingPage />
+      <NextLandingPage isSignedIn={isSignedIn} />
     </>
   )
 }
