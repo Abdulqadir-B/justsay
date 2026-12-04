@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createBrowserClient } from '@supabase/ssr'
 
 let supabaseInstance = null
 let configuredUrl = null
@@ -12,7 +12,7 @@ export function getNextSupabaseClient(url, key) {
   if (!supabaseInstance) {
     configuredUrl = url
     configuredKey = key
-    supabaseInstance = createClient(url, key)
+    supabaseInstance = createBrowserClient(url, key)
   } else if (configuredUrl !== url || configuredKey !== key) {
     throw new Error('Supabase configuration changed after the client was initialized.')
   }

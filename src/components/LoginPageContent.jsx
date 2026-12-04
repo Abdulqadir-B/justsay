@@ -69,6 +69,12 @@ export default function LoginPageContent({ LinkComponent, navigate, createSupaba
     }
   }, [createSupabaseClient, navigate])
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('authError') === 'callback') {
+      setError('We could not complete sign-in. Please try again.')
+    }
+  }, [])
+
   function switchMode(next) {
     setMode(next)
     setError(null)
@@ -165,6 +171,9 @@ export default function LoginPageContent({ LinkComponent, navigate, createSupaba
         const { data, error: authError } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
+          options: {
+            emailRedirectTo: window.location.origin + '/auth/callback',
+          },
         })
         if (authError) {
           setError(authError.message)
@@ -249,7 +258,7 @@ export default function LoginPageContent({ LinkComponent, navigate, createSupaba
                 <p className="text-body-lg font-semibold text-ink-primary">Check your email</p>
                 <p className="mt-1.5 text-body text-ink-secondary">
                   We sent a confirmation link to{' '}
-                  <span className="font-medium text-ink-primary">{email}</span>. Click it to verify, then sign in.
+                  <span className="font-medium text-ink-primary">{email}</span>. Click it to verify your email and finish creating your account.
                 </p>
               </div>
               <Button variant="secondary" size="md" className="mt-2" onClick={() => switchMode('signin')}>
