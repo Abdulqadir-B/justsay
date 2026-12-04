@@ -40,7 +40,6 @@ export default function DashboardClient({
       LinkComponent={NextLinkAdapter}
       initialUserEmail={userEmail}
       isDev={isDev}
-      showAdminLink={false}
     />
   )
 }
