@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo } from 'react'
-import { createClient } from '@supabase/supabase-js'
+import { useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import ReviewPageContent from '../components/ReviewPageContent.jsx'
+import { getNextSupabaseClient } from '../lib/supabase-next.js'
 
 function NextLinkAdapter({ to, ...props }) {
   return <Link href={to} prefetch={false} {...props} />
@@ -17,16 +17,11 @@ export default function ReviewClient({
   isDemo = false,
   isPreview = false,
 }) {
-  const createSupabaseClient = useMemo(() => {
-    let supabase
-
-    return () => {
-      if (!supabase) {
-        supabase = createClient(supabaseUrl, supabaseKey)
-      }
-      return supabase
-    }
-  }, [supabaseKey, supabaseUrl])
+  const supabase = useMemo(
+    () => getNextSupabaseClient(supabaseUrl, supabaseKey),
+    [supabaseKey, supabaseUrl]
+  )
+  const createSupabaseClient = useCallback(() => supabase, [supabase])
 
   return (
     <ReviewPageContent
